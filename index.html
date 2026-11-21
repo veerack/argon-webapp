@@ -250,6 +250,22 @@
     .prose-thoughts::-webkit-scrollbar { width: 4px; height: 4px; }
     .prose-thoughts::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 9999px; }
     .prose-thoughts::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.25); }
+
+    /* Sticky Thinking Container - pins at top of window when scrolling down */
+    .sticky-thought-box {
+      position: -webkit-sticky;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(12, 13, 17, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 0.35rem 0.5rem;
+      margin-bottom: 0.65rem;
+      border-radius: 0.75rem;
+      box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.45);
+    }
   </style>
 </head>
 <body class="h-full flex flex-col antialiased overflow-hidden select-none">
@@ -381,7 +397,7 @@
               </svg>
             </div>
             <h2 class="text-lg font-medium text-white mb-1.5">Gemini 4 Studio</h2>
-            <p class="text-sm text-zinc-400 max-w-sm mx-auto">Argon and Carbon reasoning for <span id="emptyStateWorkspaceLabel" class="font-mono text-emerald-400">workspace</span></p>
+            <p class="text-sm text-zinc-400 max-w-sm mx-auto">Argon, Carbon, Hydrogen & Neon for <span id="emptyStateWorkspaceLabel" class="font-mono text-emerald-400">workspace</span></p>
           </div>
         </div>
       </div>
@@ -433,7 +449,7 @@
                     </svg>
                   </button>
 
-                  <div id="modelDropdownMenu" class="hidden absolute bottom-full mb-2 left-0 w-48 bg-[#181a24] border border-[#262836] rounded-xl shadow-2xl p-1 z-50 text-xs">
+                  <div id="modelDropdownMenu" class="hidden absolute bottom-full mb-2 left-0 w-52 bg-[#181a24] border border-[#262836] rounded-xl shadow-2xl p-1 z-50 text-xs">
                     <button type="button" data-model="gemini-4-argon" class="model-option w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left hover:bg-white/5 text-zinc-200 hover:text-white transition">
                       <div class="flex items-center gap-2">
                         <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -447,6 +463,20 @@
                         <span class="font-medium">Carbon</span>
                       </div>
                       <span class="text-[10px] text-zinc-500">Security</span>
+                    </button>
+                    <button type="button" data-model="gemini-4-hydrogen" class="model-option w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left hover:bg-white/5 text-zinc-200 hover:text-white transition">
+                      <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-violet-400"></span>
+                        <span class="font-medium">Hydrogen</span>
+                      </div>
+                      <span class="text-[10px] text-zinc-500">Speed</span>
+                    </button>
+                    <button type="button" data-model="gemini-4-neon" class="model-option w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left hover:bg-white/5 text-zinc-200 hover:text-white transition">
+                      <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        <span class="font-medium">Neon</span>
+                      </div>
+                      <span class="text-[10px] text-zinc-500">Scale</span>
                     </button>
                   </div>
                 </div>
@@ -1313,16 +1343,21 @@ note: git commands are strictly prohibited in this environment.</div>
       });
     });
 
+    const MODEL_CONFIG = {
+      'gemini-4-argon': { name: 'Argon', label: 'Gemini 4 Argon', tag: 'Reasoning', dot: 'bg-emerald-400' },
+      'gemini-4-carbon': { name: 'Carbon', label: 'Gemini 4 Carbon', tag: 'Security', dot: 'bg-cyan-400' },
+      'gemini-4-hydrogen': { name: 'Hydrogen', label: 'Gemini 4 Hydrogen', tag: 'Speed', dot: 'bg-violet-400' },
+      'gemini-4-neon': { name: 'Neon', label: 'Gemini 4 Neon', tag: 'Scale', dot: 'bg-amber-400' }
+    };
+
     function setModel(modelId, save = true) {
       currentModel = modelId;
-      const isArgon = modelId === 'gemini-4-argon';
-      const label = isArgon ? 'Gemini 4 Argon' : 'Gemini 4 Carbon';
-      const dotColor = isArgon ? 'bg-emerald-400' : 'bg-cyan-400';
+      const cfg = MODEL_CONFIG[modelId] || MODEL_CONFIG['gemini-4-argon'];
 
-      if (modelBtnLabel) modelBtnLabel.innerText = label;
-      if (modelBtnDot) modelBtnDot.className = `w-1.5 h-1.5 rounded-full ${dotColor}`;
-      if (topModelName) topModelName.innerText = isArgon ? 'Argon' : 'Carbon';
-      if (topModelDot) topModelDot.className = `w-2 h-2 rounded-full ${dotColor}`;
+      if (modelBtnLabel) modelBtnLabel.innerText = cfg.label;
+      if (modelBtnDot) modelBtnDot.className = `w-1.5 h-1.5 rounded-full ${cfg.dot}`;
+      if (topModelName) topModelName.innerText = cfg.name;
+      if (topModelDot) topModelDot.className = `w-2 h-2 rounded-full ${cfg.dot}`;
 
       if (save && currentConversationId) {
         saveCurrentConversation();
@@ -1359,6 +1394,13 @@ note: git commands are strictly prohibited in this environment.</div>
         if (!sendBtn.disabled && !isGenerating) {
           handleSendMessage();
         }
+      }
+    });
+
+    sendBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (!sendBtn.disabled && !isGenerating) {
+        handleSendMessage();
       }
     });
 
@@ -2526,7 +2568,7 @@ note: git commands are strictly prohibited in this environment.</div>
             </div>
           `;
         } else {
-          const isArgon = (msg.model || currentModel) === 'gemini-4-argon';
+          const cfg = MODEL_CONFIG[msg.model || currentModel] || MODEL_CONFIG['gemini-4-argon'];
 
           if (msg.is_generating) {
             const elapsed = msg.started_at ? Math.max(0, ((Date.now() / 1000) - msg.started_at)).toFixed(1) : '0.0';
@@ -2535,9 +2577,9 @@ note: git commands are strictly prohibited in this environment.</div>
             const actionTreeHtml = hasTools ? renderActionTree(msg.toolCalls, 'live', true) : '';
 
             const thinkingHtml = `
-              <div id="liveThinkingContainer" class="sticky top-0 z-30 bg-[#0c0d11]/95 backdrop-blur-md py-2 border-b border-white/[0.04] mb-3.5 select-none transition-all shadow-lg">
+              <div id="liveThinkingContainer" class="sticky-thought-box select-none transition-all">
                 <div class="inline-flex items-center gap-1.5 text-xs text-zinc-400">
-                  <span class="w-1.5 h-1.5 rounded-full ${isArgon ? 'bg-emerald-400' : 'bg-cyan-400'} thinking-dot"></span>
+                  <span class="w-1.5 h-1.5 rounded-full ${cfg.dot} thinking-dot"></span>
                   <button type="button" onclick="toggleLiveThoughtStream()" class="hover:text-zinc-200 transition inline-flex items-center gap-1">
                     <span id="liveThinkingTimer" class="font-medium">Thinking... (${elapsed}s)</span>
                     <svg id="liveThoughtChevron" class="w-3.5 h-3.5 text-zinc-500 transition-transform duration-200 ${hasThoughts ? 'rotate-90' : 'hidden'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -2548,9 +2590,9 @@ note: git commands are strictly prohibited in this environment.</div>
                 <div id="liveThoughtStream" class="${hasThoughts ? '' : 'hidden'} my-2.5">
                   ${renderGlassThoughtCard(msg.thoughts || '', 'liveStreamThought', true)}
                 </div>
-                <div id="liveActionTreeContainer">
-                  ${actionTreeHtml}
-                </div>
+              </div>
+              <div id="liveActionTreeContainer">
+                ${actionTreeHtml}
               </div>
             `;
 
@@ -2580,21 +2622,24 @@ note: git commands are strictly prohibited in this environment.</div>
 
             thinkingHtml = `
               <div class="mb-4 select-none">
-                <div class="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    ${hasThoughts ? `onclick="toggleThoughtDrawer(${index})"` : ''}
-                    class="group inline-flex items-center gap-1.5 text-xs text-zinc-400 ${hasThoughts ? 'hover:text-zinc-200 cursor-pointer' : 'cursor-default'} transition"
-                  >
-                    <span>Worked for ${durationStr}</span>
-                    <svg id="thoughtChevron-${index}" class="w-3.5 h-3.5 text-zinc-500 transition-transform duration-200 ${hasThoughts ? '' : 'hidden'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-                    </svg>
-                  </button>
-                </div>
                 ${hasThoughts ? `
-                  <div id="thoughtContent-${index}" class="hidden my-2.5">
-                    ${renderGlassThoughtCard(msg.thoughts, `thought-${index}`, false, durationStr)}
+                  <div class="sticky-thought-box select-none transition-all">
+                    <div class="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onclick="toggleThoughtDrawer(${index})"
+                        class="group inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer transition"
+                      >
+                        <span class="w-1.5 h-1.5 rounded-full ${cfg.dot}"></span>
+                        <span>Worked for ${durationStr}</span>
+                        <svg id="thoughtChevron-${index}" class="w-3.5 h-3.5 text-zinc-500 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                        </svg>
+                      </button>
+                    </div>
+                    <div id="thoughtContent-${index}" class="hidden my-2.5">
+                      ${renderGlassThoughtCard(msg.thoughts, `thought-${index}`, false, durationStr)}
+                    </div>
                   </div>
                 ` : ''}
                 ${actionTreeHtml}
@@ -2721,6 +2766,7 @@ note: git commands are strictly prohibited in this environment.</div>
         started_at: Date.now() / 1000
       };
 
+      const cfg = MODEL_CONFIG[assistantMsg.model || currentModel] || MODEL_CONFIG['gemini-4-argon'];
       const startTime = assistantMsg.started_at ? (assistantMsg.started_at * 1000) : Date.now();
       const timerInterval = setInterval(() => {
         const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
@@ -2849,27 +2895,23 @@ note: git commands are strictly prohibited in this environment.</div>
                     clearInterval(timerInterval);
                     const finalElapsed = ((Date.now() - startTime) / 1000).toFixed(1);
                     if (curThinkingContainer) {
-                      curThinkingContainer.className = 'mb-4 select-none';
+                      curThinkingContainer.className = 'sticky-thought-box select-none transition-all';
                       curThinkingContainer.innerHTML = `
-                        <div class="mb-4 select-none">
-                          <div class="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onclick="toggleLiveThoughtFinished()"
-                              class="group inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 transition"
-                            >
-                              <span>Worked for ${finalElapsed}s</span>
-                              <svg id="liveChevronFinished" class="w-3.5 h-3.5 text-zinc-500 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-                              </svg>
-                            </button>
-                          </div>
-                          <div id="liveThoughtDrawerFinished" class="hidden my-2.5">
-                            ${renderGlassThoughtCard(streamThoughts, 'liveFinishedThought', false, finalElapsed + 's')}
-                          </div>
-                          <div id="liveActionTreeContainer">
-                            ${renderActionTree(recordedToolCalls, 'live', false)}
-                          </div>
+                        <div class="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onclick="toggleLiveThoughtFinished()"
+                            class="group inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 transition"
+                          >
+                            <span class="w-1.5 h-1.5 rounded-full ${cfg.dot}"></span>
+                            <span>Worked for ${finalElapsed}s</span>
+                            <svg id="liveChevronFinished" class="w-3.5 h-3.5 text-zinc-500 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                            </svg>
+                          </button>
+                        </div>
+                        <div id="liveThoughtDrawerFinished" class="hidden my-2.5">
+                          ${renderGlassThoughtCard(streamThoughts, 'liveFinishedThought', false, finalElapsed + 's')}
                         </div>
                       `;
                     }
@@ -2877,11 +2919,7 @@ note: git commands are strictly prohibited in this environment.</div>
                     thoughtsFinished = true;
                     clearInterval(timerInterval);
                     if (curThinkingContainer) {
-                      curThinkingContainer.innerHTML = `
-                        <div id="liveActionTreeContainer">
-                          ${renderActionTree(recordedToolCalls, 'live', false)}
-                        </div>
-                      `;
+                      curThinkingContainer.classList.add('hidden');
                     }
                   }
 

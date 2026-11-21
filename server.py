@@ -588,6 +588,18 @@ def get_models():
                 "name": "Carbon",
                 "tag": "Security & Code Auditor",
                 "badge": "Carbon"
+            },
+            {
+                "id": "gemini-4-hydrogen",
+                "name": "Hydrogen",
+                "tag": "Speed & Rapid Prototyping",
+                "badge": "Hydrogen"
+            },
+            {
+                "id": "gemini-4-neon",
+                "name": "Neon",
+                "tag": "High-Throughput & Synthesis",
+                "badge": "Neon"
             }
         ],
         "project": proj,
