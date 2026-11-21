@@ -985,7 +985,7 @@ def run_generation_worker(cid, model, thinking_level, effective_instruction, for
             accumulated_model_parts = []
 
             max_retries = 5
-            retry_delays = [10, 20, 35, 60, 60]
+            retry_delays = [25, 45, 60, 60]
             turn_succeeded = False
 
             for attempt in range(max_retries):
@@ -1039,9 +1039,11 @@ def run_generation_worker(cid, model, thinking_level, effective_instruction, for
                     err_str = str(ex)
                     is_quota = "429" in err_str or "RESOURCE_EXHAUSTED" in err_str or "rate limit" in err_str.lower()
                     if is_quota and attempt < max_retries - 1:
-                        delay = retry_delays[attempt]
-                        notice = f"\n\n> Quota limit encountered (429). Waiting {delay}s for rolling quota to reset...\n\n"
-                        model_msg["thoughts"] = (model_msg.get("thoughts") or "") + notice
+                        delay = retry_delays[min(attempt, len(retry_delays) - 1)]
+                        notice = f"\n\n> Quota limit encountered (429). Waiting {delay}s for Google rolling quota window to clear...\n\n"
+                        cur_th = model_msg.get("thoughts") or ""
+                        cur_th = re.sub(r'\n+>\s*(?:Quota limit|Rate limit).*?\n+', '\n\n', cur_th)
+                        model_msg["thoughts"] = cur_th + notice
                         emit_job_event(cid, {"type": "thought", "text": notice})
                         persist_progress(force=True)
                         time.sleep(delay)
@@ -1179,9 +1181,11 @@ def run_generation_worker(cid, model, thinking_level, effective_instruction, for
                     err_str = str(s_ex)
                     is_quota = "429" in err_str or "RESOURCE_EXHAUSTED" in err_str or "rate limit" in err_str.lower()
                     if is_quota and s_attempt < max_retries - 1:
-                        s_delay = retry_delays[s_attempt]
-                        notice = f"\n\n> Synthesis quota reached (429). Waiting {s_delay}s for quota to reset...\n\n"
-                        model_msg["thoughts"] = (model_msg.get("thoughts") or "") + notice
+                        s_delay = retry_delays[min(s_attempt, len(retry_delays) - 1)]
+                        notice = f"\n\n> Synthesis quota reached (429). Waiting {s_delay}s for Google rolling quota window to clear...\n\n"
+                        cur_th = model_msg.get("thoughts") or ""
+                        cur_th = re.sub(r'\n+>\s*(?:Quota limit|Rate limit|Synthesis quota).*?\n+', '\n\n', cur_th)
+                        model_msg["thoughts"] = cur_th + notice
                         emit_job_event(cid, {"type": "thought", "text": notice})
                         persist_progress(force=True)
                         time.sleep(s_delay)
