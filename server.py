@@ -141,7 +141,7 @@ def get_system_instruction():
     lines.extend([
         "- Use run_command autonomously to run scripts, compile code, test builds, or check outputs whenever needed.",
         "- Strict Constraint: Never run git commands under any circumstances (git commands are disabled by project policy).",
-        "- Tool Calling Rule: Never output fake execution logs or 'Workspace actions completed' in your text response. Always execute real actions by invoking the function calls (run_command, read_file, edit_file, write_file), and only communicate with the user using clear, natural explanations.\n",
+        "- Action Protocol: You have direct native tool execution capabilities (run_command, read_file, edit_file, write_file, list_directory, search_code). Whenever actions or verification are needed, you must always execute the actual native function call. Never simulate or print raw markdown logs of tool calls in your conversational text; execute them directly.\n",
         "Autonomy & Execution Instructions:",
         "You have completely unlimited tool calls and tool rounds. Execute as many actions and rounds as necessary to complete entire tasks end-to-end without stopping prematurely.",
         "\nStrict Action Bias (Zero Analysis Paralysis):",
@@ -871,7 +871,8 @@ def get_or_create_job(cid):
                 "events": [],
                 "subscribers": [],
                 "started_at": 0,
-                "stop_requested": False
+                "stop_requested": False,
+                "current_gen_id": None
             }
         return ACTIVE_JOBS[cid]
 
@@ -891,13 +892,17 @@ def emit_job_event(cid, event_data):
             if q in job["subscribers"]:
                 job["subscribers"].remove(q)
 
-def run_generation_worker(cid, model, thinking_level, effective_instruction, formatted_contents, enable_tools):
+def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruction, formatted_contents, enable_tools, enable_mcp=False):
     job = get_or_create_job(cid)
     with ACTIVE_JOBS_LOCK:
         job["status"] = "running"
         job["events"] = []
         job["started_at"] = time.time()
         job["stop_requested"] = False
+        job["current_gen_id"] = gen_id
+
+    def is_aborted():
+        return job.get("stop_requested", False) or job.get("current_gen_id") != gen_id
 
     config_args = {
         "system_instruction": effective_instruction,
@@ -905,11 +910,12 @@ def run_generation_worker(cid, model, thinking_level, effective_instruction, for
     }
     if enable_tools:
         all_decls = list(WORKSPACE_TOOL_DECLARATIONS)
-        try:
-            mcp_decls = mcp_mgr.get_gemini_declarations()
-            all_decls.extend(mcp_decls)
-        except Exception as e:
-            print(f"Error loading MCP tool declarations: {e}")
+        if enable_mcp:
+            try:
+                mcp_decls = mcp_mgr.get_gemini_declarations()
+                all_decls.extend(mcp_decls)
+            except Exception as e:
+                print(f"Error loading MCP tool declarations: {e}")
         config_args["tools"] = [types.Tool(function_declarations=all_decls)]
 
     if thinking_level and thinking_level != "off":
@@ -977,19 +983,19 @@ def run_generation_worker(cid, model, thinking_level, effective_instruction, for
 
     try:
         while True:
-            if job.get("stop_requested"):
+            if is_aborted():
                 break
 
             round_count += 1
             function_calls_to_execute = []
             accumulated_model_parts = []
 
-            max_retries = 5
-            retry_delays = [25, 45, 60, 60]
+            max_retries = 4
+            retry_delays = [15, 30, 45, 60]
             turn_succeeded = False
 
             for attempt in range(max_retries):
-                if job.get("stop_requested"):
+                if is_aborted():
                     break
                 try:
                     function_calls_to_execute = []
@@ -1001,7 +1007,7 @@ def run_generation_worker(cid, model, thinking_level, effective_instruction, for
                     )
 
                     for chunk in response:
-                        if job.get("stop_requested"):
+                        if is_aborted():
                             break
                         if hasattr(chunk, "candidates") and chunk.candidates:
                             cand = chunk.candidates[0]
@@ -1038,19 +1044,36 @@ def run_generation_worker(cid, model, thinking_level, effective_instruction, for
                 except Exception as ex:
                     err_str = str(ex)
                     is_quota = "429" in err_str or "RESOURCE_EXHAUSTED" in err_str or "rate limit" in err_str.lower()
+                    
+                    # Auto-fallback to gemini-4-argon if neon or carbon hit 429
+                    if is_quota and model in ("gemini-4-neon", "gemini-4-carbon") and attempt == 0:
+                        fb_notice = f"\n\n> Notice: {model} currently has 0 Vertex AI quota. Automatically switching to Gemini 4 Argon...\n\n"
+                        cur_th = model_msg.get("thoughts") or ""
+                        model_msg["thoughts"] = cur_th + fb_notice
+                        emit_job_event(cid, {"type": "thought", "text": fb_notice})
+                        persist_progress(force=True)
+                        model = "gemini-4-argon"
+                        model_msg["model"] = model
+                        continue
+
                     if is_quota and attempt < max_retries - 1:
                         delay = retry_delays[min(attempt, len(retry_delays) - 1)]
                         notice = f"\n\n> Quota limit encountered (429). Waiting {delay}s for Google rolling quota window to clear...\n\n"
                         cur_th = model_msg.get("thoughts") or ""
-                        cur_th = re.sub(r'\n+>\s*(?:Quota limit|Rate limit).*?\n+', '\n\n', cur_th)
+                        cur_th = re.sub(r'\n+>\s*(?:Quota limit|Rate limit|Notice).*?\n+', '\n\n', cur_th)
                         model_msg["thoughts"] = cur_th + notice
                         emit_job_event(cid, {"type": "thought", "text": notice})
                         persist_progress(force=True)
-                        time.sleep(delay)
+                        
+                        # Responsive sleep that aborts immediately if new turn starts or user clicks stop
+                        for _ in range(int(delay * 2)):
+                            if is_aborted():
+                                break
+                            time.sleep(0.5)
                     else:
                         raise
 
-            if not turn_succeeded or job.get("stop_requested"):
+            if not turn_succeeded or is_aborted():
                 break
 
             last_function_calls = function_calls_to_execute
@@ -1059,11 +1082,11 @@ def run_generation_worker(cid, model, thinking_level, effective_instruction, for
 
             tool_response_parts = []
             for fn_name, fn_args in function_calls_to_execute:
-                if job.get("stop_requested"):
+                if is_aborted():
                     break
                 emit_job_event(cid, {"type": "tool_call", "name": fn_name, "args": fn_args})
-                exec_result = execute_workspace_tool(fn_name, fn_args, stop_check=lambda: job.get("stop_requested", False))
-                if job.get("stop_requested"):
+                exec_result = execute_workspace_tool(fn_name, fn_args, stop_check=is_aborted)
+                if is_aborted():
                     break
                 preview = exec_result[:400] + ("..." if len(exec_result) > 400 else "")
 
@@ -1124,18 +1147,31 @@ def run_generation_worker(cid, model, thinking_level, effective_instruction, for
                 model_msg.setdefault("toolCalls", []).append(tc_item)
                 persist_progress(force=True)
 
+                # Truncate response sent back to model to preserve Vertex AI rolling TPM limits
+                res_to_model = exec_result
+                if len(exec_result) > 4000:
+                    res_to_model = (
+                        exec_result[:2500]
+                        + f"\n\n[... {len(exec_result) - 3500} characters omitted to preserve quota window ...]\n\n"
+                        + exec_result[-1000:]
+                    )
+
                 tool_response_parts.append(
                     types.Part.from_function_response(
                         name=fn_name,
-                        response={"result": exec_result}
+                        response={"result": res_to_model}
                     )
                 )
 
             current_contents.append(types.Content(role="model", parts=accumulated_model_parts))
             current_contents.append(types.Content(role="user", parts=tool_response_parts))
 
+            # Pacing delay between autonomous rounds to protect Vertex AI RPM
+            if not is_aborted():
+                time.sleep(1.2)
+
         # Synthesis fallback if needed (if tool loop ended without final response text)
-        if last_function_calls and not model_msg.get("text") and not job.get("stop_requested"):
+        if last_function_calls and not model_msg.get("text") and not is_aborted():
             current_contents.append(types.Content(
                 role="user",
                 parts=[types.Part.from_text(text="Synthesize everything you found and accomplished, answer the user thoroughly, and output your complete response and any code changes.")]
@@ -1145,7 +1181,7 @@ def run_generation_worker(cid, model, thinking_level, effective_instruction, for
             synthesis_config = types.GenerateContentConfig(**synthesis_config_args)
 
             for s_attempt in range(max_retries):
-                if job.get("stop_requested"):
+                if is_aborted():
                     break
                 try:
                     synth_stream = client.models.generate_content_stream(
@@ -1154,7 +1190,7 @@ def run_generation_worker(cid, model, thinking_level, effective_instruction, for
                         config=synthesis_config
                     )
                     for chunk in synth_stream:
-                        if job.get("stop_requested"):
+                        if is_aborted():
                             break
                         if hasattr(chunk, "candidates") and chunk.candidates:
                             cand = chunk.candidates[0]
@@ -1188,7 +1224,10 @@ def run_generation_worker(cid, model, thinking_level, effective_instruction, for
                         model_msg["thoughts"] = cur_th + notice
                         emit_job_event(cid, {"type": "thought", "text": notice})
                         persist_progress(force=True)
-                        time.sleep(s_delay)
+                        for _ in range(int(s_delay * 2)):
+                            if is_aborted():
+                                break
+                            time.sleep(0.5)
                     else:
                         raise
 
@@ -1276,9 +1315,13 @@ def chat():
             # Strip fake bulleted tool lines if generated in text
             text = re.sub(r'(?m)^[-*•]\s*`?(?:read_file|write_file|edit_file|run_command|list_directory|search_code)`?\(.*?\):?.*$', '', text).strip()
 
-        # If a model turn has no text (e.g. was interrupted), skip it so user messages flow naturally
+        # If a model turn has no text (e.g. was interrupted), preserve context if toolCalls exist
         if role == "model" and not text:
-            continue
+            tc = msg.get("toolCalls") or []
+            if tc:
+                text = f"I previously executed {len(tc)} tool actions."
+            else:
+                continue
 
         parts = []
         if text:
@@ -1303,10 +1346,18 @@ def chat():
                 formatted_contents.append(types.Content(role=role, parts=parts))
 
     job = get_or_create_job(cid)
+    gen_id = str(uuid.uuid4())
+
+    # Detect if user task specifically involves 3D models / Blockbench to avoid loading 86 extra tool schemas
+    all_texts = " ".join([m.get("text", "") or "" for m in raw_contents[-4:]])
+    enable_mcp = enable_tools and any(kw in all_texts.lower() for kw in [
+        "blockbench", "bbmodel", "cube", "bone", "mesh", "bedrock model", "3d model", "texture pack"
+    ])
 
     # Stop any previous generation and clear old events synchronously so previous turn is never replayed!
     with ACTIVE_JOBS_LOCK:
         job["stop_requested"] = True
+        job["current_gen_id"] = gen_id
         job["status"] = "idle"
         for q in list(job.get("subscribers", [])):
             try:
@@ -1321,7 +1372,7 @@ def chat():
 
     worker_thread = threading.Thread(
         target=run_generation_worker,
-        args=(cid, model, thinking_level, effective_instruction, formatted_contents, enable_tools),
+        args=(cid, gen_id, model, thinking_level, effective_instruction, formatted_contents, enable_tools, enable_mcp),
         daemon=True
     )
     worker_thread.start()
@@ -1417,6 +1468,7 @@ def abort_chat():
             job = ACTIVE_JOBS.get(cid)
             if job:
                 job["stop_requested"] = True
+                job["current_gen_id"] = None
                 job["status"] = "idle"
                 for q in list(job.get("subscribers", [])):
                     try:
