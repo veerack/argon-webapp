@@ -991,7 +991,7 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
             accumulated_model_parts = []
 
             max_retries = 4
-            retry_delays = [15, 30, 45, 60]
+            retry_delays = [35, 60, 60]
             turn_succeeded = False
 
             for attempt in range(max_retries):
@@ -1054,6 +1054,16 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
                         persist_progress(force=True)
                         model = "gemini-4-argon"
                         model_msg["model"] = model
+                        convo["model"] = model
+                        try:
+                            all_c = load_conversations_data()
+                            for c in all_c:
+                                if c.get("id") == cid:
+                                    c["model"] = model
+                                    break
+                            save_conversations_data(all_c)
+                        except Exception:
+                            pass
                         continue
 
                     if is_quota and attempt < max_retries - 1:
@@ -1163,12 +1173,22 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
                     )
                 )
 
-            current_contents.append(types.Content(role="model", parts=accumulated_model_parts))
+            clean_model_parts = []
+            round_text = ""
+            for p in accumulated_model_parts:
+                if not getattr(p, "thought", False) and getattr(p, "text", ""):
+                    round_text += p.text
+            if round_text:
+                clean_model_parts.append(types.Part.from_text(text=round_text))
+            for fn_name, fn_args in function_calls_to_execute:
+                clean_model_parts.append(types.Part.from_function_call(name=fn_name, args=fn_args))
+
+            current_contents.append(types.Content(role="model", parts=clean_model_parts))
             current_contents.append(types.Content(role="user", parts=tool_response_parts))
 
             # Pacing delay between autonomous rounds to protect Vertex AI RPM
             if not is_aborted():
-                time.sleep(1.2)
+                time.sleep(2.0)
 
         # Synthesis fallback if needed (if tool loop ended without final response text)
         if last_function_calls and not model_msg.get("text") and not is_aborted():
