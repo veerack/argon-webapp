@@ -1,8 +1,8 @@
-# Gemini 4 Studio (Argon & Carbon)
+# Gemini 4 Studio
 
-A local web application for running Google DeepMind's **Gemini 4 Argon** (Deep Reasoning & Architecture) and **Gemini 4 Carbon** (Code & Security Auditor) models via Google Cloud Vertex AI.
+A local web application for running Google DeepMind's **Gemini 4 Carbon**, **Gemini 4 Neon**, **Gemini 4 Hydrogen**, and **Gemini 3.8 Flash** via Google Cloud Vertex AI (Gemini Enterprise Agent Platform) using the unified `google-genai` SDK (`>=3.0.0`).
 
-Includes real-time streaming of thinking tokens, local file editing tools, integrated workspace terminal execution, clipboard screenshot pasting (<kbd>Ctrl</kbd> + <kbd>V</kbd>), and dynamic workspace folder configuration.
+Includes real-time streaming of thinking tokens (`low`, `medium`, `high`, `xhigh`, or `minimal` on Flash), encrypted `thought_signature` preservation across multi-turn tool calls, local file editing tools, integrated workspace terminal execution, clipboard screenshot pasting (<kbd>Ctrl</kbd> + <kbd>V</kbd>), and dynamic workspace folder configuration.
 
 ---
 
@@ -19,7 +19,7 @@ Includes real-time streaming of thinking tokens, local file editing tools, integ
 
 ## Prerequisites
 
-1. **Python 3.10 or higher**: [python.org/downloads](https://www.python.org/downloads/)
+1. **Python 3.11 or higher**: [python.org/downloads](https://www.python.org/downloads/) (required by `google-genai >= 3.0.0`)
 2. **Google Cloud Account**:
    - New accounts receive **$300 in free credits** via [Google Cloud Free Tier](https://cloud.google.com/free).
 3. **Google Cloud CLI (`gcloud`)**:
@@ -89,8 +89,11 @@ When launching for the first time, click the **Settings** button (gear icon) in 
 
 ## Features
 
-- **Gemini 4 Argon**: Deep reasoning and architecture model for complex refactoring, multi-file planning, and logic implementation.
-- **Gemini 4 Carbon**: Fast code inspection and security auditing model for vulnerability analysis and bug remediation.
+- **Gemini 4 Carbon**: Deep reasoning, architecture, and security auditing model (`low`, `medium`, `high` thinking levels). (Legacy `gemini-4-argon` chats automatically route to Carbon following Argon's December 15, 2026 deprecation.)
+- **Gemini 4 Neon**: Balanced frontier intelligence and enterprise scale (`low`, `medium`, `high`, `xhigh` thinking levels).
+- **Gemini 4 Hydrogen**: High-speed model optimized for everyday coding and agentic execution (`low`, `medium`, `high`, `xhigh` thinking levels).
+- **Gemini 3.8 Flash**: High-throughput multimodal workhorse (`minimal`, `low`, `medium`, `high`).
+- **Vertex AI Express & ADC Auth**: Authenticate via `gcloud` Application Default Credentials, Vertex AI Express Mode API keys, or Gemini Developer API keys.
 - **Live Thinking Stream**: Inspect reasoning steps and duration in real time before responses are synthesized.
 - **Autonomous Workspace Tools**:
   - `read_file` - Inspect any file in your project directory.

@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Gemini 4 · Argon & Carbon Studio</title>
+  <title>Gemini 4 · Carbon &amp; Neon Studio</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.2.4/purify.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
   <script>
@@ -359,8 +360,8 @@
 
           <!-- Active Model Indicator -->
           <div id="topModelIndicator" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface border border-border text-xs text-zinc-300">
-            <span id="topModelDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            <span id="topModelName" class="font-medium">Argon</span>
+            <span id="topModelDot" class="w-2 h-2 rounded-full bg-cyan-400"></span>
+            <span id="topModelName" class="font-medium">Carbon</span>
           </div>
 
           <!-- Clear messages button -->
@@ -397,7 +398,7 @@
               </svg>
             </div>
             <h2 class="text-lg font-medium text-white mb-1.5">Gemini 4 Studio</h2>
-            <p class="text-sm text-zinc-400 max-w-sm mx-auto">Argon, Carbon, Hydrogen & Neon for <span id="emptyStateWorkspaceLabel" class="font-mono text-emerald-400">workspace</span></p>
+            <p class="text-sm text-zinc-400 max-w-sm mx-auto">Carbon, Neon, Hydrogen &amp; 3.8 Flash for <span id="emptyStateWorkspaceLabel" class="font-mono text-emerald-400">workspace</span></p>
           </div>
         </div>
       </div>
@@ -439,30 +440,30 @@
                 </button>
                 <input id="fileInput" type="file" multiple class="hidden" accept=".ts,.tsx,.js,.jsx,.py,.json,.html,.css,.md,.txt,.sh,.sql,.png,.jpg,.jpeg,.webp">
 
-                <!-- Model Selector Dropdown: "Gemini 4 Argon High ^" -->
+                <!-- Model Selector Dropdown -->
                 <div class="relative">
                   <button id="modelDropdownBtn" type="button" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs text-zinc-300 hover:text-white hover:bg-white/5 transition font-medium">
-                    <span id="modelBtnDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                    <span id="modelBtnLabel">Gemini 4 Argon</span>
+                    <span id="modelBtnDot" class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+                    <span id="modelBtnLabel">Gemini 4 Carbon</span>
                     <svg class="w-3 h-3 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                     </svg>
                   </button>
 
-                  <div id="modelDropdownMenu" class="hidden absolute bottom-full mb-2 left-0 w-52 bg-[#181a24] border border-[#262836] rounded-xl shadow-2xl p-1 z-50 text-xs">
-                    <button type="button" data-model="gemini-4-argon" class="model-option w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left hover:bg-white/5 text-zinc-200 hover:text-white transition">
-                      <div class="flex items-center gap-2">
-                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                        <span class="font-medium">Argon</span>
-                      </div>
-                      <span class="text-[10px] text-zinc-500">Reasoning</span>
-                    </button>
+                  <div id="modelDropdownMenu" class="hidden absolute bottom-full mb-2 left-0 w-56 bg-[#181a24] border border-[#262836] rounded-xl shadow-2xl p-1 z-50 text-xs">
                     <button type="button" data-model="gemini-4-carbon" class="model-option w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left hover:bg-white/5 text-zinc-200 hover:text-white transition">
                       <div class="flex items-center gap-2">
                         <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
                         <span class="font-medium">Carbon</span>
                       </div>
-                      <span class="text-[10px] text-zinc-500">Security</span>
+                      <span class="text-[10px] text-zinc-500">Reasoning &amp; Sec</span>
+                    </button>
+                    <button type="button" data-model="gemini-4-neon" class="model-option w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left hover:bg-white/5 text-zinc-200 hover:text-white transition">
+                      <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        <span class="font-medium">Neon</span>
+                      </div>
+                      <span class="text-[10px] text-zinc-500">Frontier Scale</span>
                     </button>
                     <button type="button" data-model="gemini-4-hydrogen" class="model-option w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left hover:bg-white/5 text-zinc-200 hover:text-white transition">
                       <div class="flex items-center gap-2">
@@ -471,12 +472,12 @@
                       </div>
                       <span class="text-[10px] text-zinc-500">Speed</span>
                     </button>
-                    <button type="button" data-model="gemini-4-neon" class="model-option w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left hover:bg-white/5 text-zinc-200 hover:text-white transition">
+                    <button type="button" data-model="gemini-3.8-flash" class="model-option w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left hover:bg-white/5 text-zinc-200 hover:text-white transition">
                       <div class="flex items-center gap-2">
-                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-                        <span class="font-medium">Neon</span>
+                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                        <span class="font-medium">3.8 Flash</span>
                       </div>
-                      <span class="text-[10px] text-zinc-500">Scale</span>
+                      <span class="text-[10px] text-zinc-500">Workhorse</span>
                     </button>
                   </div>
                 </div>
@@ -490,10 +491,12 @@
                     </svg>
                   </button>
 
-                  <div id="thinkingDropdownMenu" class="hidden absolute bottom-full mb-2 left-0 w-28 bg-[#181a24] border border-[#262836] rounded-xl shadow-2xl p-1 z-50 text-xs">
+                  <div id="thinkingDropdownMenu" class="hidden absolute bottom-full mb-2 left-0 w-32 bg-[#181a24] border border-[#262836] rounded-xl shadow-2xl p-1 z-50 text-xs">
+                    <button type="button" data-level="xhigh" class="thinking-option w-full flex items-center justify-between text-left px-2.5 py-1.5 rounded-lg hover:bg-white/5 text-zinc-200 hover:text-white transition"><span>XHigh</span><span class="text-[9px] text-amber-400 font-mono">Neon/H</span></button>
                     <button type="button" data-level="high" class="thinking-option w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white/5 text-zinc-200 hover:text-white transition">High</button>
+                    <button type="button" data-level="medium" class="thinking-option w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white/5 text-zinc-200 hover:text-white transition">Medium</button>
                     <button type="button" data-level="low" class="thinking-option w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white/5 text-zinc-200 hover:text-white transition">Low</button>
-                    <button type="button" data-level="off" class="thinking-option w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white/5 text-zinc-200 hover:text-white transition">Off</button>
+                    <button type="button" data-level="minimal" class="thinking-option w-full flex items-center justify-between text-left px-2.5 py-1.5 rounded-lg hover:bg-white/5 text-zinc-200 hover:text-white transition"><span>Minimal</span><span class="text-[9px] text-emerald-400 font-mono">Flash</span></button>
                   </div>
                 </div>
 
@@ -665,11 +668,14 @@
         <!-- Provider Mode Selection -->
         <div class="space-y-2">
           <label class="block text-zinc-300 font-medium text-xs">AI Provider &amp; Authentication</label>
-          <div class="grid grid-cols-2 gap-2 bg-[#0d0f16] p-1 rounded-xl border border-border">
-            <button type="button" id="authModeVertexBtn" class="py-2 px-3 rounded-lg text-xs font-medium transition text-center bg-white/10 text-white shadow-sm" onclick="setAuthModeTab('vertex')">
-              Vertex AI (Google Cloud)
+          <div class="grid grid-cols-3 gap-1.5 bg-[#0d0f16] p-1 rounded-xl border border-border">
+            <button type="button" id="authModeVertexBtn" class="py-2 px-2.5 rounded-lg text-xs font-medium transition text-center bg-white/10 text-white shadow-sm" onclick="setAuthModeTab('vertex')">
+              Vertex AI (GCP)
             </button>
-            <button type="button" id="authModeApiKeyBtn" class="py-2 px-3 rounded-lg text-xs font-medium transition text-center text-zinc-400 hover:text-white" onclick="setAuthModeTab('api_key')">
+            <button type="button" id="authModeVertexExpressBtn" class="py-2 px-2.5 rounded-lg text-xs font-medium transition text-center text-zinc-400 hover:text-white" onclick="setAuthModeTab('vertex_express')">
+              Vertex Express
+            </button>
+            <button type="button" id="authModeApiKeyBtn" class="py-2 px-2.5 rounded-lg text-xs font-medium transition text-center text-zinc-400 hover:text-white" onclick="setAuthModeTab('api_key')">
               Gemini API Key
             </button>
           </div>
@@ -685,19 +691,22 @@
           <div>
             <label class="block text-zinc-300 font-medium mb-1">Vertex AI Region / Location</label>
             <input id="settingGcpLocation" type="text" placeholder="global" class="w-full bg-[#141620] border border-border focus:border-zinc-500 rounded-lg px-3 py-2 text-zinc-200 placeholder-zinc-500 font-mono text-xs outline-none transition">
-            <span class="block mt-1 text-[11px] text-zinc-500">Default: <code class="text-zinc-400">global</code> (or e.g. <code class="text-zinc-400">us-central1</code>).</span>
+            <span class="block mt-1 text-[11px] text-zinc-500">Default: <code class="text-zinc-400">global</code> (recommended multi-region pool) or regional e.g. <code class="text-zinc-400">us-central1</code>.</span>
           </div>
           <div class="p-2.5 rounded-lg bg-blue-500/10 border border-blue-500/20 text-[11px] text-blue-300 leading-relaxed">
-            <strong>Vertex AI Auth:</strong> Uses Application Default Credentials (<code class="text-white">gcloud auth application-default login</code>) or active service account keys on this machine.
+            <strong>Vertex AI Enterprise Auth:</strong> Uses Application Default Credentials (<code class="text-white">gcloud auth application-default login</code>) or active service account keys on this machine.
           </div>
         </div>
 
-        <!-- API Key Fields -->
+        <!-- API Key Fields (shared by Vertex Express & Gemini API Key) -->
         <div id="apiKeyFieldsGroup" class="hidden space-y-3 bg-[#0d0f16] p-3.5 rounded-xl border border-border/80">
           <div>
-            <label class="block text-zinc-300 font-medium mb-1">Gemini API Key</label>
+            <div class="flex items-center justify-between mb-1">
+              <label id="apiKeyFieldLabel" class="block text-zinc-300 font-medium">API Key</label>
+              <span id="apiKeySavedStatus" class="hidden text-[10px] font-mono text-emerald-400">Saved on server</span>
+            </div>
             <div class="relative">
-              <input id="settingApiKey" type="password" placeholder="AIzaSy..." class="w-full bg-[#141620] border border-border focus:border-zinc-500 rounded-lg px-3 py-2 pr-10 text-zinc-200 placeholder-zinc-500 font-mono text-xs outline-none transition">
+              <input id="settingApiKey" type="password" placeholder="Enter API key..." class="w-full bg-[#141620] border border-border focus:border-zinc-500 rounded-lg px-3 py-2 pr-10 text-zinc-200 placeholder-zinc-500 font-mono text-xs outline-none transition">
               <button type="button" id="toggleApiKeyVisibilityBtn" class="absolute right-2 top-2 p-1 text-zinc-500 hover:text-zinc-300 transition">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -705,7 +714,7 @@
                 </svg>
               </button>
             </div>
-            <span class="block mt-1 text-[11px] text-zinc-500">API Key obtained from Google AI Studio. Note that experimental Gemini 4 models (Argon &amp; Carbon) are hosted primarily on Vertex AI.</span>
+            <span id="apiKeyHelperText" class="block mt-1 text-[11px] text-zinc-500">Gemini 4 models (Carbon, Neon, Hydrogen) run on Vertex AI / Gemini Enterprise endpoints.</span>
           </div>
         </div>
 
@@ -879,7 +888,7 @@ note: git commands are strictly prohibited in this environment.</div>
   <script>
     // State
     let currentConversationId = null;
-    let currentModel = 'gemini-4-argon';
+    let currentModel = 'gemini-4-carbon';
     let currentThinkingLevel = 'high';
     let toolsEnabled = true;
     let conversations = [];
@@ -956,10 +965,43 @@ note: git commands are strictly prohibited in this environment.</div>
       breaks: true
     });
 
+    const SAFE_IMAGE_MIME_RE = /^image\/(png|jpeg|jpg|webp|gif)$/i;
+
+    function basicDomSanitize(rawHtml) {
+      try {
+        const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
+        const forbidden = doc.querySelectorAll('script, iframe, object, embed, form, meta, link, base');
+        forbidden.forEach(el => el.remove());
+        doc.querySelectorAll('*').forEach(el => {
+          Array.from(el.attributes).forEach(attr => {
+            const name = attr.name.toLowerCase();
+            const val = (attr.value || '').trim().toLowerCase();
+            if (name.startsWith('on')) {
+              el.removeAttribute(attr.name);
+            } else if ((name === 'href' || name === 'src' || name === 'xlink:href') &&
+                       (val.startsWith('javascript:') || val.startsWith('vbscript:') || val.startsWith('data:text/html'))) {
+              el.removeAttribute(attr.name);
+            }
+          });
+        });
+        return doc.body.innerHTML;
+      } catch (e) {
+        return escapeHtml(rawHtml);
+      }
+    }
+
     function renderMarkdownSafely(text) {
       if (!text) return '';
       try {
-        return marked.parse(text);
+        const rawHtml = marked.parse(text);
+        if (window.DOMPurify && typeof window.DOMPurify.sanitize === 'function') {
+          return window.DOMPurify.sanitize(rawHtml, {
+            USE_PROFILES: { html: true },
+            FORBID_TAGS: ['style', 'iframe', 'object', 'embed', 'form', 'meta', 'link', 'base'],
+            FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus']
+          });
+        }
+        return basicDomSanitize(rawHtml);
       } catch (e) {
         console.error('Markdown rendering error:', e);
         return `<div class="whitespace-pre-wrap">${escapeHtml(text)}</div>`;
@@ -1104,7 +1146,7 @@ note: git commands are strictly prohibited in this environment.</div>
       }
 
       workspaceFilesList.innerHTML = filtered.map(f => `
-        <div onclick="selectWorkspaceFile('${escapeHtml(f)}')" class="flex items-center justify-between px-3 py-1.5 rounded-lg hover:bg-surfaceHover cursor-pointer text-zinc-300 hover:text-white transition">
+        <div data-file-path="${escapeHtml(f)}" onclick="selectWorkspaceFile(this.dataset.filePath)" class="flex items-center justify-between px-3 py-1.5 rounded-lg hover:bg-surfaceHover cursor-pointer text-zinc-300 hover:text-white transition">
           <div class="flex items-center gap-2 truncate">
             <svg class="w-3.5 h-3.5 text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
@@ -1187,7 +1229,7 @@ note: git commands are strictly prohibited in this environment.</div>
       div.className = 'space-y-1';
       div.innerHTML = `
         <div class="flex items-center gap-2 text-zinc-400 font-bold">
-          <span class="text-emerald-400 select-none">${promptText}</span>
+          <span class="text-emerald-400 select-none">${escapeHtml(promptText)}</span>
           <span class="text-white">${escapeHtml(cmd)}</span>
           <span class="text-[10px] ${isError ? 'text-amber-400' : 'text-emerald-400'} ml-auto lowercase">${isError ? 'prohibited' : 'completed'}</span>
         </div>
@@ -1217,7 +1259,7 @@ note: git commands are strictly prohibited in this environment.</div>
       cmdEntry.className = 'space-y-1';
       cmdEntry.innerHTML = `
         <div class="flex items-center gap-2 text-zinc-400 font-bold">
-          <span class="text-emerald-400 select-none">${promptText}</span>
+          <span class="text-emerald-400 select-none">${escapeHtml(promptText)}</span>
           <span class="text-white">${escapeHtml(rawCmd)}</span>
           <span class="text-[10px] text-cyan-400 animate-pulse ml-auto lowercase">running...</span>
         </div>
@@ -1343,21 +1385,92 @@ note: git commands are strictly prohibited in this environment.</div>
       });
     });
 
-    const MODEL_CONFIG = {
-      'gemini-4-argon': { name: 'Argon', label: 'Gemini 4 Argon', tag: 'Reasoning', dot: 'bg-emerald-400' },
-      'gemini-4-carbon': { name: 'Carbon', label: 'Gemini 4 Carbon', tag: 'Security', dot: 'bg-cyan-400' },
-      'gemini-4-hydrogen': { name: 'Hydrogen', label: 'Gemini 4 Hydrogen', tag: 'Speed', dot: 'bg-violet-400' },
-      'gemini-4-neon': { name: 'Neon', label: 'Gemini 4 Neon', tag: 'Scale', dot: 'bg-amber-400' }
+    const LEGACY_MODEL_ALIASES = {
+      'gemini-4-argon': 'gemini-4-carbon'
     };
 
+    const MODEL_CONFIG = {
+      'gemini-4-carbon': {
+        name: 'Carbon',
+        label: 'Gemini 4 Carbon',
+        tag: 'Deep Reasoning & Security',
+        dot: 'bg-cyan-400',
+        thinkingLevels: ['low', 'medium', 'high'],
+        defaultThinking: 'medium'
+      },
+      'gemini-4-neon': {
+        name: 'Neon',
+        label: 'Gemini 4 Neon',
+        tag: 'Frontier Scale',
+        dot: 'bg-amber-400',
+        thinkingLevels: ['low', 'medium', 'high', 'xhigh'],
+        defaultThinking: 'high'
+      },
+      'gemini-4-hydrogen': {
+        name: 'Hydrogen',
+        label: 'Gemini 4 Hydrogen',
+        tag: 'Speed',
+        dot: 'bg-violet-400',
+        thinkingLevels: ['low', 'medium', 'high', 'xhigh'],
+        defaultThinking: 'high'
+      },
+      'gemini-3.8-flash': {
+        name: '3.8 Flash',
+        label: 'Gemini 3.8 Flash',
+        tag: 'Workhorse',
+        dot: 'bg-emerald-400',
+        thinkingLevels: ['minimal', 'low', 'medium', 'high'],
+        defaultThinking: 'medium'
+      }
+    };
+
+    const THINKING_LABELS = {
+      xhigh: 'XHigh',
+      high: 'High',
+      medium: 'Medium',
+      low: 'Low',
+      minimal: 'Minimal'
+    };
+
+    function resolveModelId(modelId) {
+      const m = LEGACY_MODEL_ALIASES[modelId] || modelId;
+      return MODEL_CONFIG[m] ? m : 'gemini-4-carbon';
+    }
+
+    function updateThinkingOptionsForModel(modelId) {
+      const cfg = MODEL_CONFIG[resolveModelId(modelId)];
+      const allowed = cfg.thinkingLevels || ['low', 'medium', 'high'];
+      document.querySelectorAll('.thinking-option').forEach(btn => {
+        const lvl = btn.getAttribute('data-level');
+        const supported = allowed.includes(lvl);
+        btn.disabled = !supported;
+        btn.classList.toggle('opacity-35', !supported);
+        btn.classList.toggle('cursor-not-allowed', !supported);
+      });
+    }
+
     function setModel(modelId, save = true) {
-      currentModel = modelId;
-      const cfg = MODEL_CONFIG[modelId] || MODEL_CONFIG['gemini-4-argon'];
+      const resolved = resolveModelId(modelId);
+      currentModel = resolved;
+      const cfg = MODEL_CONFIG[resolved];
 
       if (modelBtnLabel) modelBtnLabel.innerText = cfg.label;
       if (modelBtnDot) modelBtnDot.className = `w-1.5 h-1.5 rounded-full ${cfg.dot}`;
       if (topModelName) topModelName.innerText = cfg.name;
       if (topModelDot) topModelDot.className = `w-2 h-2 rounded-full ${cfg.dot}`;
+
+      updateThinkingOptionsForModel(resolved);
+
+      // Clamp currentThinkingLevel if newly selected model doesn't support it
+      const allowed = cfg.thinkingLevels || ['low', 'medium', 'high'];
+      if (!allowed.includes(currentThinkingLevel)) {
+        const fallbackLvl = (currentThinkingLevel === 'xhigh' && allowed.includes('high'))
+          ? 'high'
+          : (currentThinkingLevel === 'minimal' && allowed.includes('low'))
+            ? 'low'
+            : (cfg.defaultThinking || 'high');
+        setThinkingLevel(fallbackLvl, false);
+      }
 
       if (save && currentConversationId) {
         saveCurrentConversation();
@@ -1367,6 +1480,7 @@ note: git commands are strictly prohibited in this environment.</div>
     // Thinking options
     document.querySelectorAll('.thinking-option').forEach(btn => {
       btn.addEventListener('click', () => {
+        if (btn.disabled) return;
         const level = btn.getAttribute('data-level');
         setThinkingLevel(level, true);
         thinkingDropdownMenu.classList.add('hidden');
@@ -1374,8 +1488,16 @@ note: git commands are strictly prohibited in this environment.</div>
     });
 
     function setThinkingLevel(level, save = true) {
-      currentThinkingLevel = level;
-      thinkingBtnLabel.innerText = level.charAt(0).toUpperCase() + level.slice(1);
+      const cfg = MODEL_CONFIG[resolveModelId(currentModel)];
+      const allowed = cfg.thinkingLevels || ['low', 'medium', 'high'];
+      let normalized = (level || cfg.defaultThinking || 'high').toLowerCase();
+      if (normalized === 'off' || normalized === 'none') {
+        normalized = allowed.includes('minimal') ? 'minimal' : 'low';
+      } else if (!allowed.includes(normalized)) {
+        normalized = normalized === 'xhigh' && allowed.includes('high') ? 'high' : (cfg.defaultThinking || 'high');
+      }
+      currentThinkingLevel = normalized;
+      thinkingBtnLabel.innerText = THINKING_LABELS[normalized] || (normalized.charAt(0).toUpperCase() + normalized.slice(1));
       if (save && currentConversationId) {
         saveCurrentConversation();
       }
@@ -1563,9 +1685,10 @@ note: git commands are strictly prohibited in this environment.</div>
       attachmentsPreview.classList.remove('hidden');
       attachmentsPreview.innerHTML = attachedFiles.map((file, idx) => {
         if (file.isImage && file.data) {
+          const safeMime = SAFE_IMAGE_MIME_RE.test(file.mime || '') ? file.mime : 'image/png';
           return `
             <div class="relative group flex items-center gap-2 p-1 pr-2 rounded-xl bg-[#1b1e2a] border border-border text-xs text-zinc-200 shadow-sm">
-              <img src="data:${file.mime};base64,${file.data}" class="w-9 h-9 object-cover rounded-lg bg-black/40 border border-white/5" alt="${escapeHtml(file.name)}" />
+              <img src="data:${safeMime};base64,${file.data}" class="w-9 h-9 object-cover rounded-lg bg-black/40 border border-white/5" alt="${escapeHtml(file.name)}" />
               <div class="flex flex-col min-w-0 pr-1">
                 <span class="font-mono text-[11px] truncate max-w-[130px] font-medium text-white">${escapeHtml(file.name)}</span>
                 <span class="text-[10px] text-zinc-400 font-mono">${file.size}</span>
@@ -1704,7 +1827,8 @@ note: git commands are strictly prohibited in this environment.</div>
 
         return `
           <div
-            onclick="switchConversation('${c.id}')"
+            data-cid="${escapeHtml(c.id)}"
+            onclick="switchConversation(this.dataset.cid)"
             class="group flex items-center justify-between px-2.5 py-1.5 rounded-lg cursor-pointer text-[13px] transition select-none ${isActive ? 'bg-[#181a24] text-white font-medium' : 'text-zinc-300 hover:bg-white/5 hover:text-white'}"
           >
             <span class="truncate pr-2">${escapeHtml(c.title)}</span>
@@ -1714,7 +1838,8 @@ note: git commands are strictly prohibited in this environment.</div>
               ${isActive ? `<span class="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0 ml-0.5"></span>` : ''}
               <button
                 type="button"
-                onclick="event.stopPropagation(); deleteConversation('${c.id}')"
+                data-cid="${escapeHtml(c.id)}"
+                onclick="event.stopPropagation(); deleteConversation(this.dataset.cid)"
                 class="opacity-0 group-hover:opacity-100 p-0.5 rounded text-zinc-500 hover:text-rose-400 transition"
                 title="Delete chat"
               >
@@ -1742,7 +1867,7 @@ note: git commands are strictly prohibited in this environment.</div>
         activeChatTitle.innerText = convo.title || 'Untitled Chat';
 
         activeMessages = convo.messages || [];
-        setModel(convo.model || 'gemini-4-argon', false);
+        setModel(convo.model || 'gemini-4-carbon', false);
         setThinkingLevel(convo.thinking_level || 'high', false);
 
         lastKnownMessageCount = activeMessages.length;
@@ -2327,7 +2452,7 @@ note: git commands are strictly prohibited in this environment.</div>
           const lineStr = (sLine && eLine) ? `#L${sLine}-${eLine}` : '';
           return `
             <div class="action-item my-1 font-mono text-xs">
-              <div class="flex items-center gap-1.5 cursor-pointer text-zinc-400 hover:text-zinc-100 py-0.5 select-none transition group" onclick="openFileViewer('${escapeHtml(filePath)}', ${sLine || 'null'}, ${eLine || 'null'})" title="Click to open file in sidebar">
+              <div class="flex items-center gap-1.5 cursor-pointer text-zinc-400 hover:text-zinc-100 py-0.5 select-none transition group" data-path="${escapeHtml(filePath)}" data-sline="${sLine || ''}" data-eline="${eLine || ''}" onclick="openFileViewer(this.dataset.path, this.dataset.sline ? parseInt(this.dataset.sline, 10) : null, this.dataset.eline ? parseInt(this.dataset.eline, 10) : null)" title="Click to open file in sidebar">
                 <span class="font-sans text-xs text-zinc-400 group-hover:text-zinc-300">Analyzed</span>
                 <span class="text-cyan-400 font-mono text-xs flex items-center gap-1 font-semibold group-hover:underline">
                   <span>&gt;_</span>
@@ -2537,9 +2662,10 @@ note: git commands are strictly prohibited in this environment.</div>
             <div class="flex flex-wrap gap-2 mb-2.5">
               ${msg.files.map(f => {
                 if (f.data) {
+                  const safeMime = SAFE_IMAGE_MIME_RE.test(f.mime || '') ? f.mime : 'image/png';
                   return `
                     <div class="rounded-xl overflow-hidden border border-border/80 bg-black/40 max-w-xs shadow-sm">
-                      <img src="data:${f.mime || 'image/png'};base64,${f.data}" class="max-h-56 w-auto object-contain cursor-pointer hover:opacity-95 transition" onclick="window.open(this.src)" title="Click to view full image" alt="${escapeHtml(f.name || 'Image')}" />
+                      <img src="data:${safeMime};base64,${f.data}" class="max-h-56 w-auto object-contain cursor-pointer hover:opacity-95 transition" onclick="window.open(this.src)" title="Click to view full image" alt="${escapeHtml(f.name || 'Image')}" />
                       <div class="px-2 py-1 bg-[#151722] text-[10px] font-mono text-zinc-400 truncate flex items-center justify-between border-t border-border/40">
                         <span class="truncate">${escapeHtml(f.name || 'image')}</span>
                         <span class="text-zinc-500 ml-1 shrink-0">${f.size || ''}</span>
@@ -2568,7 +2694,7 @@ note: git commands are strictly prohibited in this environment.</div>
             </div>
           `;
         } else {
-          const cfg = MODEL_CONFIG[msg.model || currentModel] || MODEL_CONFIG['gemini-4-argon'];
+          const cfg = MODEL_CONFIG[resolveModelId(msg.model || currentModel)];
 
           if (msg.is_generating) {
             const elapsed = msg.started_at ? Math.max(0, ((Date.now() / 1000) - msg.started_at)).toFixed(1) : '0.0';
@@ -2766,7 +2892,7 @@ note: git commands are strictly prohibited in this environment.</div>
         started_at: Date.now() / 1000
       };
 
-      const cfg = MODEL_CONFIG[assistantMsg.model || currentModel] || MODEL_CONFIG['gemini-4-argon'];
+      const cfg = MODEL_CONFIG[resolveModelId(assistantMsg.model || currentModel)];
       const startTime = assistantMsg.started_at ? (assistantMsg.started_at * 1000) : Date.now();
       const timerInterval = setInterval(() => {
         const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
@@ -2932,10 +3058,21 @@ note: git commands are strictly prohibited in this environment.</div>
                   messagesContainer.scrollTop = messagesContainer.scrollHeight;
                 } else if (data.type === 'done') {
                   const curUsage = document.getElementById('liveUsage');
+                  if (data.model) {
+                    setModel(data.model, false);
+                    if (activeMessages[assistantMsgIndex]) {
+                      activeMessages[assistantMsgIndex].model = data.model;
+                    }
+                  }
                   if (data.cost_eur !== undefined && curUsage) {
+                    const totalTok = (data.input_tokens || 0) + (data.cached_tokens || 0) + (data.output_tokens || 0) + (data.thoughts_tokens || 0);
+                    const thoughtsPart = data.thoughts_tokens ? `<span class="ml-3 text-zinc-400">${data.thoughts_tokens} thinking</span>` : '';
+                    const cachedPart = data.cached_tokens ? `<span class="ml-3 text-emerald-400/80">${data.cached_tokens} cached</span>` : '';
                     curUsage.classList.remove('hidden');
                     curUsage.innerHTML = `
-                      <span>${data.input_tokens + data.output_tokens} tokens</span>
+                      <span>${totalTok} tokens</span>
+                      ${thoughtsPart}
+                      ${cachedPart}
                       <span class="ml-3">€${data.cost_eur.toFixed(4)}</span>
                     `;
                   }
@@ -3014,9 +3151,13 @@ note: git commands are strictly prohibited in this environment.</div>
     const creditsBtn = document.getElementById('creditsBtn');
 
     const authModeVertexBtn = document.getElementById('authModeVertexBtn');
+    const authModeVertexExpressBtn = document.getElementById('authModeVertexExpressBtn');
     const authModeApiKeyBtn = document.getElementById('authModeApiKeyBtn');
     const vertexFieldsGroup = document.getElementById('vertexFieldsGroup');
     const apiKeyFieldsGroup = document.getElementById('apiKeyFieldsGroup');
+    const apiKeyFieldLabel = document.getElementById('apiKeyFieldLabel');
+    const apiKeySavedStatus = document.getElementById('apiKeySavedStatus');
+    const apiKeyHelperText = document.getElementById('apiKeyHelperText');
     const toggleApiKeyVisibilityBtn = document.getElementById('toggleApiKeyVisibilityBtn');
 
     const settingGcpProject = document.getElementById('settingGcpProject');
@@ -3036,16 +3177,26 @@ note: git commands are strictly prohibited in this environment.</div>
 
     window.setAuthModeTab = function(mode) {
       currentAuthMode = mode;
+      const activeCls = 'py-2 px-2.5 rounded-lg text-xs font-medium transition text-center bg-white/10 text-white shadow-sm';
+      const inactiveCls = 'py-2 px-2.5 rounded-lg text-xs font-medium transition text-center text-zinc-400 hover:text-white';
+      if (authModeVertexBtn) authModeVertexBtn.className = (mode === 'vertex') ? activeCls : inactiveCls;
+      if (authModeVertexExpressBtn) authModeVertexExpressBtn.className = (mode === 'vertex_express') ? activeCls : inactiveCls;
+      if (authModeApiKeyBtn) authModeApiKeyBtn.className = (mode === 'api_key') ? activeCls : inactiveCls;
+
       if (mode === 'vertex') {
-        if (authModeVertexBtn) authModeVertexBtn.className = 'py-2 px-3 rounded-lg text-xs font-medium transition text-center bg-white/10 text-white shadow-sm';
-        if (authModeApiKeyBtn) authModeApiKeyBtn.className = 'py-2 px-3 rounded-lg text-xs font-medium transition text-center text-zinc-400 hover:text-white';
         if (vertexFieldsGroup) vertexFieldsGroup.classList.remove('hidden');
         if (apiKeyFieldsGroup) apiKeyFieldsGroup.classList.add('hidden');
       } else {
-        if (authModeApiKeyBtn) authModeApiKeyBtn.className = 'py-2 px-3 rounded-lg text-xs font-medium transition text-center bg-white/10 text-white shadow-sm';
-        if (authModeVertexBtn) authModeVertexBtn.className = 'py-2 px-3 rounded-lg text-xs font-medium transition text-center text-zinc-400 hover:text-white';
         if (apiKeyFieldsGroup) apiKeyFieldsGroup.classList.remove('hidden');
         if (vertexFieldsGroup) vertexFieldsGroup.classList.add('hidden');
+        if (apiKeyFieldLabel) {
+          apiKeyFieldLabel.innerText = (mode === 'vertex_express') ? 'Vertex AI Express Mode API Key' : 'Gemini Developer API Key';
+        }
+        if (apiKeyHelperText) {
+          apiKeyHelperText.innerText = (mode === 'vertex_express')
+            ? 'Uses Vertex AI Express Mode (enterprise=True, api_key) without requiring a GCP Project ID.'
+            : 'API Key from Google AI Studio. Gemini 4 models (Carbon, Neon, Hydrogen) run on Vertex AI.';
+        }
       }
     };
 
@@ -3100,7 +3251,15 @@ note: git commands are strictly prohibited in this environment.</div>
 
       if (settingGcpProject) settingGcpProject.value = currentSettings.gcp_project || '';
       if (settingGcpLocation) settingGcpLocation.value = currentSettings.gcp_location || 'global';
-      if (settingApiKey) settingApiKey.value = currentSettings.api_key || '';
+      if (settingApiKey) {
+        settingApiKey.value = '';
+        settingApiKey.placeholder = currentSettings.has_api_key
+          ? `Saved (${currentSettings.api_key_masked || '••••'}) — leave blank to keep`
+          : 'Enter API key...';
+      }
+      if (apiKeySavedStatus) {
+        apiKeySavedStatus.classList.toggle('hidden', !currentSettings.has_api_key);
+      }
       if (settingWorkspaceRoot) settingWorkspaceRoot.value = currentSettings.workspace_root || '';
       if (settingVpsTarget) settingVpsTarget.value = currentSettings.vps_ssh_target || '';
       if (settingVpsDir) settingVpsDir.value = currentSettings.vps_remote_dir || '';
@@ -3260,7 +3419,11 @@ note: git commands are strictly prohibited in this environment.</div>
           <span>Rescanning...</span>
         `;
         try {
-          const res = await fetch('/api/mcp/rescan', { method: 'POST' });
+          const res = await fetch('/api/mcp/rescan', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}'
+          });
           const data = await res.json();
           renderMcpServers(data.servers, data.total_tools);
         } catch (e) {
@@ -3336,7 +3499,7 @@ note: git commands are strictly prohibited in this environment.</div>
               </div>
             </div>
             <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
-              <input type="checkbox" class="sr-only peer" ${s.enabled ? 'checked' : ''} onchange="toggleMcpServer('${s.id}', this.checked)">
+              <input type="checkbox" class="sr-only peer" ${s.enabled ? 'checked' : ''} data-server-id="${escapeHtml(s.id)}" onchange="toggleMcpServer(this.dataset.serverId, this.checked)">
               <div class="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
             </label>
           </div>
@@ -3359,6 +3522,7 @@ note: git commands are strictly prohibited in this environment.</div>
 
     // Init: Load conversations & open latest or start new
     async function init() {
+      setModel(currentModel, false);
       await loadStudioSettings();
       await loadMcpServers();
       await loadConversationsList();

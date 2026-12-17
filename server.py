@@ -7,7 +7,10 @@ import base64
 import threading
 import queue
 import re
+import shlex
+import random
 import subprocess
+from urllib.parse import urlsplit
 from pathlib import Path
 from flask import Flask, Response, request, send_from_directory, jsonify
 
@@ -29,6 +32,49 @@ except ImportError:
     sys.exit(1)
 
 app = Flask(__name__, static_folder=".")
+
+
+@app.before_request
+def security_csrf_and_origin_guard():
+    """Block cross-origin CSRF / forged simple requests against localhost endpoints."""
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return None
+
+    # Reject browser cross-site requests
+    sec_fetch_site = (request.headers.get("Sec-Fetch-Site") or "").strip().lower()
+    if sec_fetch_site and sec_fetch_site not in ("same-origin", "same-site", "none"):
+        return jsonify({"error": "Blocked cross-site request."}), 403
+
+    # Verify Origin / Referer host matches local server host when supplied by browser
+    host_only = (request.host or "").split(":")[0].lower()
+    allowed_hosts = {host_only, "127.0.0.1", "localhost"}
+    for hdr in ("Origin", "Referer"):
+        val = (request.headers.get(hdr) or "").strip()
+        if val:
+            parsed = urlsplit(val)
+            hdr_host = (parsed.hostname or "").lower()
+            hdr_port = parsed.port
+            req_port = urlsplit(f"http://{request.host}").port
+            if hdr_host not in allowed_hosts or (req_port and hdr_port and hdr_port != req_port):
+                return jsonify({"error": f"Blocked disallowed {hdr} origin."}), 403
+
+    # Enforce application/json on POST API routes (prevents text/plain / form CSRF)
+    if request.path.startswith("/api/"):
+        ctype = (request.content_type or "").lower()
+        if request.data and "application/json" not in ctype:
+            return jsonify({"error": "Content-Type must be application/json."}), 415
+
+    return None
+
+
+@app.after_request
+def add_security_headers(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    if request.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 # Import local Model Context Protocol (MCP) manager
 from mcp_manager import mcp_mgr
@@ -60,6 +106,135 @@ gcp_project = ""
 gcp_location = "global"
 api_key = ""
 WORKSPACE_ROOT = ""
+
+DEFAULT_MODEL = "gemini-4-carbon"
+
+# Active Vertex AI / Gemini Enterprise model catalog (Dec 2026)
+# Pricing: USD per 1M tokens on global Standard tier (input, cached_input, output/thinking)
+MODEL_REGISTRY = {
+    "gemini-4-carbon": {
+        "id": "gemini-4-carbon",
+        "name": "Carbon",
+        "label": "Gemini 4 Carbon",
+        "tag": "Deep Reasoning & Security",
+        "badge": "Carbon",
+        "dot": "bg-cyan-400",
+        "thinking_levels": ["low", "medium", "high"],
+        "default_thinking": "medium",
+        "rates": {"input": 4.00, "cached_input": 0.20, "output": 20.00},
+    },
+    "gemini-4-neon": {
+        "id": "gemini-4-neon",
+        "name": "Neon",
+        "label": "Gemini 4 Neon",
+        "tag": "Frontier & Enterprise Scale",
+        "badge": "Neon",
+        "dot": "bg-amber-400",
+        "thinking_levels": ["low", "medium", "high", "xhigh"],
+        "default_thinking": "high",
+        "rates": {"input": 3.00, "cached_input": 0.15, "output": 15.00},
+    },
+    "gemini-4-hydrogen": {
+        "id": "gemini-4-hydrogen",
+        "name": "Hydrogen",
+        "label": "Gemini 4 Hydrogen",
+        "tag": "High-Speed & Agentic",
+        "badge": "Hydrogen",
+        "dot": "bg-violet-400",
+        "thinking_levels": ["low", "medium", "high", "xhigh"],
+        "default_thinking": "high",
+        "rates": {"input": 1.50, "cached_input": 0.075, "output": 7.50},
+    },
+    "gemini-3.8-flash": {
+        "id": "gemini-3.8-flash",
+        "name": "3.8 Flash",
+        "label": "Gemini 3.8 Flash",
+        "tag": "High-Throughput Workhorse",
+        "badge": "Flash",
+        "dot": "bg-emerald-400",
+        "thinking_levels": ["minimal", "low", "medium", "high"],
+        "default_thinking": "medium",
+        "rates": {"input": 0.75, "cached_input": 0.075, "output": 3.75},
+    },
+}
+
+# Gemini 4 Argon was deprecated Dec 15, 2026 and auto-routes to Gemini 4 Carbon
+DEPRECATED_MODEL_ALIASES = {
+    "gemini-4-argon": "gemini-4-carbon",
+}
+
+FALLBACK_MODEL_CHAIN = [
+    "gemini-4-carbon",
+    "gemini-4-neon",
+    "gemini-4-hydrogen",
+    "gemini-3.8-flash",
+]
+
+
+def resolve_model_and_thinking(raw_model, raw_thinking):
+    """Normalize deprecated model aliases and clamp thinking_level per model."""
+    req_model = (raw_model or DEFAULT_MODEL).strip()
+    alias_notice = None
+    if req_model in DEPRECATED_MODEL_ALIASES:
+        mapped = DEPRECATED_MODEL_ALIASES[req_model]
+        alias_notice = f"Model '{req_model}' was deprecated on Dec 15, 2026; routed to '{mapped}'."
+        req_model = mapped
+    if req_model not in MODEL_REGISTRY:
+        alias_notice = f"Unsupported model '{req_model}'; using '{DEFAULT_MODEL}'."
+        req_model = DEFAULT_MODEL
+
+    meta = MODEL_REGISTRY[req_model]
+    allowed = meta["thinking_levels"]
+    lvl = (raw_thinking or meta["default_thinking"]).strip().lower()
+    clamp_notice = None
+
+    if lvl in ("off", "none", "disabled"):
+        target = "minimal" if "minimal" in allowed else "low"
+        clamp_notice = f"{meta['label']} does not allow thinking='off'; using '{target}'."
+        lvl = target
+    elif lvl not in allowed:
+        if lvl == "minimal" and "low" in allowed:
+            target = "low"
+        elif lvl == "xhigh" and "high" in allowed:
+            target = "high"
+        else:
+            target = meta["default_thinking"]
+        clamp_notice = f"{meta['label']} does not support thinking='{lvl}'; adjusted to '{target}'."
+        lvl = target
+
+    return req_model, lvl, alias_notice, clamp_notice
+
+
+def compute_turn_cost_usd(model_id, uncached_input, cached_input, output_and_thoughts, location):
+    meta = MODEL_REGISTRY.get(model_id, MODEL_REGISTRY[DEFAULT_MODEL])
+    rates = meta["rates"]
+    # Regional Vertex AI endpoints carry ~10% premium over global Standard rates
+    regional_mult = 1.0 if (not location or location.lower() == "global") else 1.10
+    base_usd = (
+        (uncached_input * rates["input"])
+        + (cached_input * rates["cached_input"])
+        + (output_and_thoughts * rates["output"])
+    ) / 1_000_000.0
+    return base_usd * regional_mult
+
+
+def mask_api_key(key_val):
+    k = (key_val or "").strip()
+    if not k:
+        return ""
+    if len(k) <= 8:
+        return "•" * len(k)
+    return f"{k[:4]}{'•' * 8}{k[-4:]}"
+
+
+def sanitize_settings_for_client(settings_data):
+    safe = dict(settings_data)
+    raw_key = (safe.get("api_key") or "").strip()
+    safe["has_api_key"] = bool(raw_key)
+    safe["api_key_masked"] = mask_api_key(raw_key)
+    safe["api_key"] = ""
+    return safe
+
 
 def load_settings():
     with SETTINGS_LOCK:
@@ -100,15 +275,19 @@ def reinit_genai_client(settings_data):
 
     if auth_mode == "vertex":
         if not gcp_project:
-            raise ValueError("GCP Project ID is required for Vertex AI mode.")
-        client = genai.Client(vertexai=True, project=gcp_project, location=gcp_location)
+            raise ValueError("GCP Project ID is required for Vertex AI / Gemini Enterprise mode.")
+        client = genai.Client(enterprise=True, project=gcp_project, location=gcp_location)
+    elif auth_mode == "vertex_express":
+        if not api_key:
+            raise ValueError("Vertex AI Express API Key is required for Express mode.")
+        client = genai.Client(enterprise=True, api_key=api_key)
     elif auth_mode == "api_key":
         if not api_key:
             raise ValueError("Gemini API Key is required for API key mode.")
         client = genai.Client(api_key=api_key)
     else:
         if gcp_project:
-            client = genai.Client(vertexai=True, project=gcp_project, location=gcp_location)
+            client = genai.Client(enterprise=True, project=gcp_project, location=gcp_location)
         elif api_key:
             client = genai.Client(api_key=api_key)
         else:
@@ -176,17 +355,58 @@ def get_system_instruction():
     return "\n".join(lines)
 
 # --- Workspace Safety & File Helpers ---
+def _safe_realpath(path_str):
+    """Resolve symlinks cleanly, falling back on WinFsp/FUSE virtual drives where GetFinalPathName raises OSError."""
+    norm = os.path.abspath(os.path.normpath(path_str))
+    try:
+        return os.path.realpath(norm)
+    except OSError:
+        return norm
+
+
+def _is_within_dir(parent_dir, candidate_path):
+    """True only if candidate_path resolves strictly inside parent_dir (no prefix/symlink escape)."""
+    if not parent_dir:
+        return False
+    parent_real = os.path.normcase(_safe_realpath(parent_dir))
+    cand_real = os.path.normcase(_safe_realpath(candidate_path))
+    try:
+        return os.path.commonpath([parent_real, cand_real]) == parent_real
+    except ValueError:
+        return False
+
+
+def _is_sensitive_studio_path(candidate_path):
+    """Block AI file tools from reading or overwriting studio secrets (e.g. settings.json / .git)."""
+    cand_real = os.path.normcase(_safe_realpath(candidate_path))
+    protected = [
+        os.path.normcase(_safe_realpath(SETTINGS_FILE)),
+        os.path.normcase(_safe_realpath(DATA_DIR / "mcp_config.json")),
+    ]
+    for p in protected:
+        if cand_real == p:
+            return True
+    parts = Path(cand_real).parts
+    if ".git" in parts or ".devbox_credentials" in parts:
+        return True
+    return False
+
+
 def get_safe_workspace_path(rel_path):
+    if not WORKSPACE_ROOT or not WORKSPACE_ROOT.strip():
+        raise PermissionError("Access denied: workspace root is not configured.")
     rel_clean = (rel_path or "").strip().strip("'\"")
     if os.path.isabs(rel_clean):
-        norm = os.path.normpath(rel_clean)
-        if (WORKSPACE_ROOT and norm.lower().startswith(WORKSPACE_ROOT.lower())) or norm.lower().startswith("c:\\tools"):
-            return norm
-    rel = rel_clean.replace("/", "\\").lstrip("\\")
-    full = os.path.normpath(os.path.join(WORKSPACE_ROOT, rel))
-    if not ((WORKSPACE_ROOT and full.lower().startswith(WORKSPACE_ROOT.lower())) or full.lower().startswith("c:\\tools")):
+        norm = _safe_realpath(rel_clean)
+    else:
+        rel = rel_clean.replace("/", "\\").lstrip("\\")
+        norm = _safe_realpath(os.path.join(WORKSPACE_ROOT, rel))
+
+    if not _is_within_dir(WORKSPACE_ROOT, norm):
         raise PermissionError(f"Access denied: path outside workspace ({rel_path})")
-    return full
+    if _is_sensitive_studio_path(norm):
+        raise PermissionError(f"Access denied: protected path ({rel_path})")
+    return norm
 
 def read_workspace_file_content(rel_path, start_line=None, end_line=None):
     full = get_safe_workspace_path(rel_path)
@@ -305,10 +525,19 @@ def search_workspace_code_entries(query, ext="", stop_check=None):
                     rel_ws = os.path.relpath(WORKSPACE_ROOT, "V:\\").replace("\\", "/")
                 target_remote = vps_dir if (not rel_ws or rel_ws == ".") else f"{vps_dir.rstrip('/')}/{rel_ws}"
 
-                safe_q = clean_query.replace("'", "'\\''")
-                include_flag = f"--include=*{ext}" if ext else ""
+                # Validate extension and SSH host strictly before passing over SSH
+                safe_ext = (ext or "").strip()
+                if safe_ext and not re.fullmatch(r'\.?[a-zA-Z0-9_-]{1,16}', safe_ext):
+                    return "Error: Invalid extension filter."
+                if not re.fullmatch(r'[a-zA-Z0-9._@:-]{1,128}', vps_host):
+                    return "Error: Invalid VPS SSH target configuration."
+
+                include_flag = f"--include={shlex.quote('*' + safe_ext)}" if safe_ext else ""
                 exclude_flags = "--exclude-dir={.git,.next,node_modules,build,.gradle,target,.idea,.vscode,dist,out,bin,obj,cache,__pycache__,libraries,versions,world,world_nether,world_the_end,logs,.paper-remapped}"
-                cmd = f"cd {target_remote} && grep -rIn -I {exclude_flags} {include_flag} -i '{safe_q}' . 2>/dev/null | head -n 40"
+                cmd = (
+                    f"cd {shlex.quote(target_remote)} && "
+                    f"grep -rIn -I {exclude_flags} {include_flag} -F -i -- {shlex.quote(clean_query)} . 2>/dev/null | head -n 40"
+                )
 
                 res = subprocess.run(["ssh", "-T", vps_host, cmd], capture_output=True, text=True, timeout=10)
                 out = (res.stdout or "").strip()
@@ -382,7 +611,7 @@ def search_workspace_code_entries(query, ext="", stop_check=None):
     return result_str
 
 def is_git_command(cmd_str):
-    if re.search(r'(^|[\s;&|])git(\.exe)?([\s;&|]|$)', cmd_str, re.IGNORECASE):
+    if re.search(r'(^|[\s;&|/\\\'"`])git(\.exe)?([\s;&|\'"`]|$)', cmd_str, re.IGNORECASE):
         return True
     return False
 
@@ -402,11 +631,13 @@ def execute_terminal_command(command, target="local", timeout=90):
 
     try:
         if is_vps:
-            vps_host = settings.get("vps_ssh_target", "vps")
-            vps_dir = settings.get("vps_remote_dir", "")
+            vps_host = (settings.get("vps_ssh_target", "vps") or "").strip()
+            vps_dir = (settings.get("vps_remote_dir", "") or "").strip()
             if not vps_host:
                 return "error: remote SSH target is not configured in settings."
-            remote_cmd = f"cd {vps_dir} && {cmd_clean}" if vps_dir else cmd_clean
+            if not re.fullmatch(r'[a-zA-Z0-9._@:-]{1,128}', vps_host):
+                return "error: invalid remote SSH target host."
+            remote_cmd = f"cd {shlex.quote(vps_dir)} && {cmd_clean}" if vps_dir else cmd_clean
             res = subprocess.run(
                 ["ssh", "-T", vps_host, remote_cmd],
                 capture_output=True,
@@ -524,25 +755,28 @@ WORKSPACE_TOOL_DECLARATIONS = [
 ]
 
 def execute_workspace_tool(name, args, stop_check=None):
-    if name == "read_file":
-        path = args.get("path", "")
-        start_line = args.get("start_line") or args.get("StartLine")
-        end_line = args.get("end_line") or args.get("EndLine")
-        return read_workspace_file_content(path, start_line, end_line)
-    elif name == "edit_file":
-        return edit_workspace_file_content(args.get("path", ""), args.get("target", ""), args.get("replacement", ""))
-    elif name == "write_file":
-        return write_workspace_file_content(args.get("path", ""), args.get("content", ""))
-    elif name == "list_directory":
-        return list_workspace_dir_entries(args.get("path", ""))
-    elif name == "search_code":
-        return search_workspace_code_entries(args.get("query", ""), args.get("extension", ""), stop_check=stop_check)
-    elif name == "run_command":
-        return execute_terminal_command(args.get("command", ""), args.get("target", "local"))
-    elif mcp_mgr.has_tool(name):
-        return mcp_mgr.call_tool(name, args)
-    else:
-        return f"Error: Unknown tool '{name}'."
+    try:
+        if name == "read_file":
+            path = args.get("path", "")
+            start_line = args.get("start_line") or args.get("StartLine")
+            end_line = args.get("end_line") or args.get("EndLine")
+            return read_workspace_file_content(path, start_line, end_line)
+        elif name == "edit_file":
+            return edit_workspace_file_content(args.get("path", ""), args.get("target", ""), args.get("replacement", ""))
+        elif name == "write_file":
+            return write_workspace_file_content(args.get("path", ""), args.get("content", ""))
+        elif name == "list_directory":
+            return list_workspace_dir_entries(args.get("path", ""))
+        elif name == "search_code":
+            return search_workspace_code_entries(args.get("query", ""), args.get("extension", ""), stop_check=stop_check)
+        elif name == "run_command":
+            return execute_terminal_command(args.get("command", ""), args.get("target", "local"))
+        elif mcp_mgr.has_tool(name):
+            return mcp_mgr.call_tool(name, args)
+        else:
+            return f"Error: Unknown tool '{name}'."
+    except Exception as e:
+        return f"Error executing tool '{name}': {str(e)}"
 
 # --- Conversations Storage ---
 def load_conversations_data():
@@ -576,32 +810,9 @@ def get_models():
     proj = settings.get("gcp_project", "")
     billing_url = f"https://console.cloud.google.com/billing?project={proj}" if proj else "https://console.cloud.google.com/billing"
     return jsonify({
-        "models": [
-            {
-                "id": "gemini-4-argon",
-                "name": "Argon",
-                "tag": "Reasoning & Architecture",
-                "badge": "Argon"
-            },
-            {
-                "id": "gemini-4-carbon",
-                "name": "Carbon",
-                "tag": "Security & Code Auditor",
-                "badge": "Carbon"
-            },
-            {
-                "id": "gemini-4-hydrogen",
-                "name": "Hydrogen",
-                "tag": "Speed & Rapid Prototyping",
-                "badge": "Hydrogen"
-            },
-            {
-                "id": "gemini-4-neon",
-                "name": "Neon",
-                "tag": "High-Throughput & Synthesis",
-                "badge": "Neon"
-            }
-        ],
+        "models": list(MODEL_REGISTRY.values()),
+        "aliases": DEPRECATED_MODEL_ALIASES,
+        "default_model": DEFAULT_MODEL,
         "project": proj,
         "billing_url": billing_url,
         "workspace_root": ws,
@@ -616,7 +827,7 @@ def api_get_settings():
     proj = settings.get("gcp_project", "")
     billing_url = f"https://console.cloud.google.com/billing?project={proj}" if proj else "https://console.cloud.google.com/billing"
     return jsonify({
-        "settings": settings,
+        "settings": sanitize_settings_for_client(settings),
         "workspace_exists": os.path.exists(ws),
         "workspace_basename": os.path.basename(os.path.normpath(ws)) or ws,
         "billing_url": billing_url
@@ -624,14 +835,22 @@ def api_get_settings():
 
 @app.route("/api/settings", methods=["POST"])
 def api_save_settings():
-    payload = request.get_json(force=True)
-    if not payload:
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict) or not payload:
         return jsonify({"error": "No settings provided"}), 400
 
     current = load_settings()
-    for k in ["auth_mode", "gcp_project", "gcp_location", "api_key", "workspace_root", "vps_ssh_target", "vps_remote_dir", "custom_instruction"]:
+    for k in ["auth_mode", "gcp_project", "gcp_location", "workspace_root", "vps_ssh_target", "vps_remote_dir", "custom_instruction"]:
         if k in payload:
             current[k] = payload[k]
+
+    # Preserve stored API key unless explicitly cleared or replaced with a non-masked value
+    if payload.get("clear_api_key") is True:
+        current["api_key"] = ""
+    elif "api_key" in payload:
+        new_key = (payload.get("api_key") or "").strip()
+        if new_key and "•" not in new_key:
+            current["api_key"] = new_key
 
     try:
         reinit_genai_client(current)
@@ -642,7 +861,7 @@ def api_save_settings():
         return jsonify({
             "success": True,
             "message": "settings updated successfully",
-            "settings": current,
+            "settings": sanitize_settings_for_client(current),
             "workspace_exists": os.path.exists(ws),
             "workspace_basename": os.path.basename(os.path.normpath(ws)) or ws,
             "billing_url": billing_url
@@ -652,8 +871,8 @@ def api_save_settings():
 
 @app.route("/api/settings/validate_path", methods=["POST"])
 def api_validate_path():
-    payload = request.get_json(force=True)
-    p = payload.get("path", "").strip()
+    payload = request.get_json(silent=True) or {}
+    p = (payload.get("path", "") or "").strip()
     if not p:
         return jsonify({"exists": False, "is_dir": False, "message": "path is empty"})
     exists = os.path.exists(p)
@@ -668,7 +887,7 @@ def api_validate_path():
 @app.route("/api/workspace/files", methods=["GET"])
 def get_workspace_files():
     file_list = []
-    if not os.path.exists(WORKSPACE_ROOT):
+    if not WORKSPACE_ROOT or not os.path.exists(WORKSPACE_ROOT):
         return jsonify({"error": f"Workspace '{WORKSPACE_ROOT}' is not accessible", "files": []})
 
     for root, dirs, files in os.walk(WORKSPACE_ROOT):
@@ -676,6 +895,8 @@ def get_workspace_files():
         for fname in files:
             if fname.endswith(('.ts', '.tsx', '.js', '.jsx', '.py', '.json', '.md', '.css', '.env', '.sh', '.sql', '.html', '.txt')):
                 full = os.path.join(root, fname)
+                if _is_sensitive_studio_path(full):
+                    continue
                 rel = os.path.relpath(full, WORKSPACE_ROOT).replace("\\", "/")
                 file_list.append(rel)
 
@@ -695,20 +916,23 @@ def get_workspace_file():
         with open(full, "r", encoding="utf-8", errors="replace") as f:
             content = f.read()
         lines = content.splitlines()
-        rel_display = os.path.relpath(full, WORKSPACE_ROOT).replace("\\", "/") if (WORKSPACE_ROOT and full.lower().startswith(WORKSPACE_ROOT.lower())) else full
+        rel_display = os.path.relpath(full, WORKSPACE_ROOT).replace("\\", "/") if _is_within_dir(WORKSPACE_ROOT, full) else full
         return jsonify({
             "path": rel_display,
             "full_path": full,
             "content": content,
+            "length": len(content.encode("utf-8", errors="replace")),
             "lines": lines,
             "lines_count": len(lines)
         })
+    except PermissionError as e:
+        return jsonify({"error": str(e)}), 403
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 @app.route("/api/workspace/apply", methods=["POST"])
 def apply_to_workspace():
-    data = request.get_json(force=True)
+    data = request.get_json(silent=True) or {}
     path = data.get("path")
     content = data.get("content")
     mode = data.get("mode", "write")
@@ -718,12 +942,15 @@ def apply_to_workspace():
     if not path:
         return jsonify({"error": "Missing path"}), 400
 
-    if mode == "edit" and target is not None:
-        result = edit_workspace_file_content(path, target, replacement or "")
-    else:
-        if content is None:
-            return jsonify({"error": "Missing content"}), 400
-        result = write_workspace_file_content(path, content)
+    try:
+        if mode == "edit" and target is not None:
+            result = edit_workspace_file_content(path, target, replacement or "")
+        else:
+            if content is None:
+                return jsonify({"error": "Missing content"}), 400
+            result = write_workspace_file_content(path, content)
+    except PermissionError as e:
+        return jsonify({"success": False, "message": str(e)}), 403
 
     if result.startswith("Error:"):
         return jsonify({"success": False, "message": result}), 400
@@ -737,7 +964,7 @@ def list_conversations():
         summaries.append({
             "id": c.get("id"),
             "title": c.get("title", "Untitled Chat"),
-            "model": c.get("model", "gemini-4-argon"),
+            "model": DEPRECATED_MODEL_ALIASES.get(c.get("model"), c.get("model", DEFAULT_MODEL)),
             "thinking_level": c.get("thinking_level", "high"),
             "messageCount": len(c.get("messages", [])),
             "createdAt": c.get("createdAt"),
@@ -756,7 +983,7 @@ def get_conversation(cid):
 
 @app.route("/api/conversations", methods=["POST"])
 def save_conversation():
-    payload = request.get_json(force=True)
+    payload = request.get_json(silent=True) or {}
     cid = payload.get("id")
     convos = load_conversations_data()
     now = time.time()
@@ -769,7 +996,7 @@ def save_conversation():
 
     if existing:
         existing["title"] = payload.get("title", existing.get("title", "Untitled Chat"))
-        existing["model"] = payload.get("model", existing.get("model", "gemini-4-argon"))
+        existing["model"] = payload.get("model", existing.get("model", DEFAULT_MODEL))
         existing["thinking_level"] = payload.get("thinking_level", existing.get("thinking_level", "high"))
         new_msgs = payload.get("messages")
         if new_msgs is not None:
@@ -784,7 +1011,7 @@ def save_conversation():
         saved_convo = {
             "id": new_id,
             "title": payload.get("title", "New Chat"),
-            "model": payload.get("model", "gemini-4-argon"),
+            "model": payload.get("model", DEFAULT_MODEL),
             "thinking_level": payload.get("thinking_level", "high"),
             "messages": payload.get("messages", []),
             "createdAt": now,
@@ -798,7 +1025,7 @@ def save_conversation():
         last_m = saved_convo["messages"][-1]
         try:
             with open(LATEST_WORK_FILE, "w", encoding="utf-8") as f:
-                f.write(f"# Latest Argon/Carbon Work ({time.strftime('%Y-%m-%d %H:%M:%S')})\n\n")
+                f.write(f"# Latest Studio Work ({time.strftime('%Y-%m-%d %H:%M:%S')})\n\n")
                 f.write(f"**Chat:** {saved_convo.get('title')}\n")
                 f.write(f"**Model:** {saved_convo.get('model')}\n\n")
                 f.write(f"### Last Response\n\n{last_m.get('text', '')}\n")
@@ -825,7 +1052,7 @@ def delete_conversation(cid):
 
 @app.route("/api/terminal/run", methods=["POST"])
 def run_terminal():
-    data = request.get_json(force=True)
+    data = request.get_json(silent=True) or {}
     command = data.get("command", "")
     target = data.get("target", "local")
     result = execute_terminal_command(command, target)
@@ -843,7 +1070,7 @@ def get_mcp_servers():
 
 @app.route("/api/mcp/toggle", methods=["POST"])
 def toggle_mcp():
-    data = request.get_json(force=True)
+    data = request.get_json(silent=True) or {}
     sid = data.get("server_id")
     enabled = data.get("enabled")
     ok, new_state = mcp_mgr.toggle_server(sid, enabled)
@@ -904,10 +1131,9 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
     def is_aborted():
         return job.get("stop_requested", False) or job.get("current_gen_id") != gen_id
 
-    config_args = {
-        "system_instruction": effective_instruction,
-        "max_output_tokens": 65536
-    }
+    model, thinking_level, alias_notice, clamp_notice = resolve_model_and_thinking(model, thinking_level)
+
+    all_decls = []
     if enable_tools:
         all_decls = list(WORKSPACE_TOOL_DECLARATIONS)
         if enable_mcp:
@@ -916,17 +1142,20 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
                 all_decls.extend(mcp_decls)
             except Exception as e:
                 print(f"Error loading MCP tool declarations: {e}")
-        config_args["tools"] = [types.Tool(function_declarations=all_decls)]
 
-    if thinking_level and thinking_level != "off":
-        config_args["thinking_config"] = types.ThinkingConfig(
-            thinking_level=thinking_level,
-            include_thoughts=True
-        )
-    else:
-        config_args["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
-
-    config = types.GenerateContentConfig(**config_args)
+    def build_config(target_model, target_thinking, include_tools=True):
+        _, norm_thinking, _, _ = resolve_model_and_thinking(target_model, target_thinking)
+        cfg_args = {
+            "system_instruction": effective_instruction,
+            "max_output_tokens": 65536,
+            "thinking_config": types.ThinkingConfig(
+                thinking_level=norm_thinking,
+                include_thoughts=True
+            ),
+        }
+        if include_tools and all_decls:
+            cfg_args["tools"] = [types.Tool(function_declarations=all_decls)]
+        return types.GenerateContentConfig(**cfg_args), norm_thinking
 
     convos = load_conversations_data()
     convo = next((c for c in convos if c.get("id") == cid), None)
@@ -956,30 +1185,101 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
             "usage": None
         })
     model_msg = msgs[-1]
+    model_msg["model"] = model
     model_msg["is_generating"] = True
     model_msg["started_at"] = job["started_at"]
+    convo["model"] = model
+    convo["thinking_level"] = thinking_level
     convo["updatedAt"] = time.time()
     save_conversations_data(convos)
 
+    if client is None:
+        err_msg = "AI client is not configured. Open Settings and configure your Google Cloud Project ID (Vertex AI) or API Key."
+        model_msg["is_generating"] = False
+        model_msg["text"] = err_msg
+        save_conversations_data(convos)
+        emit_job_event(cid, {"type": "error", "message": err_msg})
+        with ACTIVE_JOBS_LOCK:
+            job["status"] = "idle"
+            job["stop_requested"] = False
+        return
+
+    notices = [n for n in (alias_notice, clamp_notice) if n]
+    if notices:
+        notice_block = "> " + " ".join(notices) + "\n\n"
+        model_msg["thoughts"] = (model_msg.get("thoughts") or "") + notice_block
+        emit_job_event(cid, {"type": "thought", "text": notice_block})
+
     total_input_tokens = 0
+    total_cached_tokens = 0
     total_output_tokens = 0
+    total_thoughts_tokens = 0
+    total_cost_usd = 0.0
     current_contents = list(formatted_contents)
     round_count = 0
     last_function_calls = []
     last_save_time = time.time()
+    tried_models = {model}
 
     def persist_progress(force=False):
         nonlocal last_save_time
         now = time.time()
-        if force or (now - last_save_time >= 1.5):
+        # Throttle full-history JSON writes during fast token streaming (conversations.json can grow large)
+        if force or (now - last_save_time >= 5.0):
             all_c = load_conversations_data()
             for c in all_c:
                 if c.get("id") == cid and c.get("messages"):
+                    c["model"] = model
                     c["messages"][-1] = dict(model_msg)
                     c["updatedAt"] = now
                     break
             save_conversations_data(all_c)
             last_save_time = now
+
+    def build_clean_model_parts(raw_parts):
+        """Preserve function_call and thought_signature metadata while stripping internal thought prose."""
+        cleaned = []
+        buffered_plain_text = []
+
+        def flush_plain_text():
+            if buffered_plain_text:
+                joined = "".join(buffered_plain_text)
+                if joined:
+                    cleaned.append(types.Part.from_text(text=joined))
+                buffered_plain_text.clear()
+
+        for p in raw_parts:
+            is_thought = bool(getattr(p, "thought", False))
+            has_sig = bool(getattr(p, "thought_signature", None))
+            has_fn = bool(getattr(p, "function_call", None))
+            p_text = getattr(p, "text", None)
+
+            if is_thought and not has_sig and not has_fn:
+                continue
+
+            if not is_thought and not has_sig and not has_fn and p_text:
+                buffered_plain_text.append(p_text)
+            else:
+                flush_plain_text()
+                cleaned.append(p)
+
+        flush_plain_text()
+        return cleaned
+
+    def handle_finish_reason(reason_val):
+        if not reason_val:
+            return
+        r_str = str(reason_val).upper()
+        if any(flag in r_str for flag in ("SAFETY", "PROHIBITED_CONTENT", "RECITATION", "BLOCKLIST", "SPII", "MALFORMED_FUNCTION_CALL")):
+            warn = f"\n\n[Generation stopped early: {reason_val}]"
+            if warn not in (model_msg.get("text") or ""):
+                model_msg["text"] = (model_msg.get("text") or "") + warn
+                emit_job_event(cid, {"type": "content", "text": warn})
+        elif "MAX_TOKENS" in r_str:
+            warn = "\n\n[Note: Output reached max_output_tokens limit.]"
+            if warn not in (model_msg.get("text") or ""):
+                model_msg["text"] = (model_msg.get("text") or "") + warn
+                emit_job_event(cid, {"type": "content", "text": warn})
 
     try:
         while True:
@@ -989,17 +1289,31 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
             round_count += 1
             function_calls_to_execute = []
             accumulated_model_parts = []
+            round_input = 0
+            round_cached = 0
+            round_output = 0
+            round_thoughts = 0
+            last_finish_reason = None
 
             max_retries = 4
-            retry_delays = [35, 60, 60]
+            retry_delays = [15, 30, 45]
             turn_succeeded = False
 
             for attempt in range(max_retries):
                 if is_aborted():
                     break
+                config, active_thinking = build_config(model, thinking_level, include_tools=True)
+                thinking_level = active_thinking
+                round_emitted_content = False
                 try:
                     function_calls_to_execute = []
                     accumulated_model_parts = []
+                    round_input = 0
+                    round_cached = 0
+                    round_output = 0
+                    round_thoughts = 0
+                    last_finish_reason = None
+
                     response = client.models.generate_content_stream(
                         model=model,
                         contents=current_contents,
@@ -1011,7 +1325,10 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
                             break
                         if hasattr(chunk, "candidates") and chunk.candidates:
                             cand = chunk.candidates[0]
-                            if hasattr(cand, "content") and cand.content and hasattr(cand.content, "parts"):
+                            fr = getattr(cand, "finish_reason", None)
+                            if fr:
+                                last_finish_reason = fr
+                            if hasattr(cand, "content") and cand.content and hasattr(cand.content, "parts") and cand.content.parts:
                                 for part in cand.content.parts:
                                     accumulated_model_parts.append(part)
                                     is_thought = getattr(part, "thought", False)
@@ -1022,6 +1339,7 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
                                             model_msg["thoughts"] = (model_msg.get("thoughts") or "") + part_text
                                             emit_job_event(cid, {"type": "thought", "text": part_text})
                                         else:
+                                            round_emitted_content = True
                                             model_msg["text"] = (model_msg.get("text") or "") + part_text
                                             emit_job_event(cid, {"type": "content", "text": part_text})
                                         persist_progress(force=False)
@@ -1029,54 +1347,64 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
                                     fn_call = getattr(part, "function_call", None)
                                     if fn_call:
                                         fn_name = fn_call.name
-                                        fn_args = dict(fn_call.args) if hasattr(fn_call, "args") else {}
+                                        fn_args = dict(fn_call.args) if getattr(fn_call, "args", None) else {}
                                         function_calls_to_execute.append((fn_name, fn_args))
 
                         usage = getattr(chunk, "usage_metadata", None)
                         if usage:
-                            if getattr(usage, "prompt_token_count", 0):
-                                total_input_tokens = max(total_input_tokens, usage.prompt_token_count)
-                            if getattr(usage, "candidates_token_count", 0):
-                                total_output_tokens += usage.candidates_token_count
+                            p_tok = getattr(usage, "prompt_token_count", 0) or 0
+                            c_tok = getattr(usage, "cached_content_token_count", 0) or 0
+                            o_tok = getattr(usage, "candidates_token_count", 0) or 0
+                            t_tok = getattr(usage, "thoughts_token_count", 0) or 0
+                            if p_tok:
+                                round_input = max(round_input, p_tok)
+                            if c_tok:
+                                round_cached = max(round_cached, c_tok)
+                            if o_tok:
+                                round_output = max(round_output, o_tok)
+                            if t_tok:
+                                round_thoughts = max(round_thoughts, t_tok)
 
                     turn_succeeded = True
                     break
                 except Exception as ex:
                     err_str = str(ex)
-                    is_quota = "429" in err_str or "RESOURCE_EXHAUSTED" in err_str or "rate limit" in err_str.lower()
-                    
-                    # Auto-fallback to gemini-4-argon if neon or carbon hit 429
-                    if is_quota and model in ("gemini-4-neon", "gemini-4-carbon") and attempt == 0:
-                        fb_notice = f"\n\n> Notice: {model} currently has 0 Vertex AI quota. Automatically switching to Gemini 4 Argon...\n\n"
-                        cur_th = model_msg.get("thoughts") or ""
-                        model_msg["thoughts"] = cur_th + fb_notice
-                        emit_job_event(cid, {"type": "thought", "text": fb_notice})
-                        persist_progress(force=True)
-                        model = "gemini-4-argon"
-                        model_msg["model"] = model
-                        convo["model"] = model
-                        try:
-                            all_c = load_conversations_data()
-                            for c in all_c:
-                                if c.get("id") == cid:
-                                    c["model"] = model
-                                    break
-                            save_conversations_data(all_c)
-                        except Exception:
-                            pass
-                        continue
+                    err_lower = err_str.lower()
+                    is_quota = "429" in err_str or "RESOURCE_EXHAUSTED" in err_str or "rate limit" in err_lower or "quota" in err_lower
+                    is_transient = any(code in err_lower for code in ("503", "502", "504", "unavailable", "deadline_exceeded", "connection", "timed out", "reset by peer"))
 
-                    if is_quota and attempt < max_retries - 1:
-                        delay = retry_delays[min(attempt, len(retry_delays) - 1)]
-                        notice = f"\n\n> Quota limit encountered (429). Waiting {delay}s for Google rolling quota window to clear...\n\n"
+                    # Auto-fallback across active model chain if current model hits quota before streaming answer text
+                    if is_quota and not round_emitted_content:
+                        next_model = next((m for m in FALLBACK_MODEL_CHAIN if m not in tried_models), None)
+                        if next_model:
+                            tried_models.add(next_model)
+                            next_model, next_thinking, _, _ = resolve_model_and_thinking(next_model, thinking_level)
+                            next_label = MODEL_REGISTRY[next_model]["label"]
+                            fb_notice = f"\n\n> Notice: {model} hit Vertex AI quota (429). Automatically switching to {next_label} ({next_model})...\n\n"
+                            cur_th = model_msg.get("thoughts") or ""
+                            model_msg["thoughts"] = cur_th + fb_notice
+                            emit_job_event(cid, {"type": "thought", "text": fb_notice})
+                            model = next_model
+                            thinking_level = next_thinking
+                            model_msg["model"] = model
+                            convo["model"] = model
+                            persist_progress(force=True)
+                            continue
+
+                    if (is_quota or is_transient) and attempt < max_retries - 1:
+                        base_delay = retry_delays[min(attempt, len(retry_delays) - 1)] if is_quota else (2 ** attempt) * 2
+                        delay = round(base_delay + random.uniform(0.5, 2.5), 1)
+                        reason_label = "Quota limit encountered (429)" if is_quota else "Transient Vertex AI error"
+                        notice = f"\n\n> {reason_label}. Waiting {delay}s before retry...\n\n"
                         cur_th = model_msg.get("thoughts") or ""
-                        cur_th = re.sub(r'\n+>\s*(?:Quota limit|Rate limit|Notice).*?\n+', '\n\n', cur_th)
+                        cur_th = re.sub(r'\n+>\s*(?:Quota limit|Rate limit|Transient Vertex|Notice).*?\n+', '\n\n', cur_th)
                         model_msg["thoughts"] = cur_th + notice
                         emit_job_event(cid, {"type": "thought", "text": notice})
                         persist_progress(force=True)
-                        
+
                         # Responsive sleep that aborts immediately if new turn starts or user clicks stop
-                        for _ in range(int(delay * 2)):
+                        steps = max(1, int(delay * 2))
+                        for _ in range(steps):
                             if is_aborted():
                                 break
                             time.sleep(0.5)
@@ -1085,6 +1413,15 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
 
             if not turn_succeeded or is_aborted():
                 break
+
+            uncached_in = max(0, round_input - round_cached)
+            total_input_tokens += uncached_in
+            total_cached_tokens += round_cached
+            total_output_tokens += round_output
+            total_thoughts_tokens += round_thoughts
+            total_cost_usd += compute_turn_cost_usd(model, uncached_in, round_cached, round_output + round_thoughts, gcp_location)
+
+            handle_finish_reason(last_finish_reason)
 
             last_function_calls = function_calls_to_execute
             if not function_calls_to_execute:
@@ -1173,22 +1510,17 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
                     )
                 )
 
-            clean_model_parts = []
-            round_text = ""
-            for p in accumulated_model_parts:
-                if not getattr(p, "thought", False) and getattr(p, "text", ""):
-                    round_text += p.text
-            if round_text:
-                clean_model_parts.append(types.Part.from_text(text=round_text))
-            for fn_name, fn_args in function_calls_to_execute:
-                clean_model_parts.append(types.Part.from_function_call(name=fn_name, args=fn_args))
+            clean_model_parts = build_clean_model_parts(accumulated_model_parts)
+            if not clean_model_parts:
+                for fn_name, fn_args in function_calls_to_execute:
+                    clean_model_parts.append(types.Part.from_function_call(name=fn_name, args=fn_args))
 
             current_contents.append(types.Content(role="model", parts=clean_model_parts))
             current_contents.append(types.Content(role="user", parts=tool_response_parts))
 
             # Pacing delay between autonomous rounds to protect Vertex AI RPM
             if not is_aborted():
-                time.sleep(2.0)
+                time.sleep(1.5)
 
         # Synthesis fallback if needed (if tool loop ended without final response text)
         if last_function_calls and not model_msg.get("text") and not is_aborted():
@@ -1196,13 +1528,16 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
                 role="user",
                 parts=[types.Part.from_text(text="Synthesize everything you found and accomplished, answer the user thoroughly, and output your complete response and any code changes.")]
             ))
-            synthesis_config_args = dict(config_args)
-            synthesis_config_args.pop("tools", None)
-            synthesis_config = types.GenerateContentConfig(**synthesis_config_args)
 
-            for s_attempt in range(max_retries):
+            for s_attempt in range(3):
                 if is_aborted():
                     break
+                synthesis_config, _ = build_config(model, thinking_level, include_tools=False)
+                s_input = 0
+                s_cached = 0
+                s_output = 0
+                s_thoughts = 0
+                s_finish = None
                 try:
                     synth_stream = client.models.generate_content_stream(
                         model=model,
@@ -1214,7 +1549,10 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
                             break
                         if hasattr(chunk, "candidates") and chunk.candidates:
                             cand = chunk.candidates[0]
-                            if hasattr(cand, "content") and cand.content and hasattr(cand.content, "parts"):
+                            fr = getattr(cand, "finish_reason", None)
+                            if fr:
+                                s_finish = fr
+                            if hasattr(cand, "content") and cand.content and hasattr(cand.content, "parts") and cand.content.parts:
                                 for part in cand.content.parts:
                                     is_thought = getattr(part, "thought", False)
                                     part_text = getattr(part, "text", "") or ""
@@ -1228,41 +1566,62 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
                                         persist_progress(force=False)
                         usage = getattr(chunk, "usage_metadata", None)
                         if usage:
-                            if getattr(usage, "prompt_token_count", 0):
-                                total_input_tokens = max(total_input_tokens, usage.prompt_token_count)
-                            if getattr(usage, "candidates_token_count", 0):
-                                total_output_tokens += usage.candidates_token_count
+                            p_tok = getattr(usage, "prompt_token_count", 0) or 0
+                            c_tok = getattr(usage, "cached_content_token_count", 0) or 0
+                            o_tok = getattr(usage, "candidates_token_count", 0) or 0
+                            t_tok = getattr(usage, "thoughts_token_count", 0) or 0
+                            if p_tok:
+                                s_input = max(s_input, p_tok)
+                            if c_tok:
+                                s_cached = max(s_cached, c_tok)
+                            if o_tok:
+                                s_output = max(s_output, o_tok)
+                            if t_tok:
+                                s_thoughts = max(s_thoughts, t_tok)
+
+                    s_uncached = max(0, s_input - s_cached)
+                    total_input_tokens += s_uncached
+                    total_cached_tokens += s_cached
+                    total_output_tokens += s_output
+                    total_thoughts_tokens += s_thoughts
+                    total_cost_usd += compute_turn_cost_usd(model, s_uncached, s_cached, s_output + s_thoughts, gcp_location)
+                    handle_finish_reason(s_finish)
                     break
                 except Exception as s_ex:
                     err_str = str(s_ex)
-                    is_quota = "429" in err_str or "RESOURCE_EXHAUSTED" in err_str or "rate limit" in err_str.lower()
-                    if is_quota and s_attempt < max_retries - 1:
-                        s_delay = retry_delays[min(s_attempt, len(retry_delays) - 1)]
-                        notice = f"\n\n> Synthesis quota reached (429). Waiting {s_delay}s for Google rolling quota window to clear...\n\n"
+                    err_lower = err_str.lower()
+                    is_quota = "429" in err_str or "RESOURCE_EXHAUSTED" in err_str or "rate limit" in err_lower or "quota" in err_lower
+                    is_transient = any(code in err_lower for code in ("503", "502", "504", "unavailable", "deadline_exceeded", "connection", "timed out"))
+                    if (is_quota or is_transient) and s_attempt < 2:
+                        s_delay = round((15 if is_quota else 3) * (s_attempt + 1) + random.uniform(0.5, 2.0), 1)
+                        notice = f"\n\n> Synthesis retry in {s_delay}s...\n\n"
                         cur_th = model_msg.get("thoughts") or ""
-                        cur_th = re.sub(r'\n+>\s*(?:Quota limit|Rate limit|Synthesis quota).*?\n+', '\n\n', cur_th)
+                        cur_th = re.sub(r'\n+>\s*(?:Quota limit|Rate limit|Synthesis retry).*?\n+', '\n\n', cur_th)
                         model_msg["thoughts"] = cur_th + notice
                         emit_job_event(cid, {"type": "thought", "text": notice})
                         persist_progress(force=True)
-                        for _ in range(int(s_delay * 2)):
+                        for _ in range(max(1, int(s_delay * 2))):
                             if is_aborted():
                                 break
                             time.sleep(0.5)
                     else:
                         raise
 
-        cost_usd = ((total_input_tokens * 2.00) + (total_output_tokens * 10.00)) / 1_000_000
-        cost_eur = cost_usd * 0.93
+        cost_eur = total_cost_usd * 0.93
         duration = round(time.time() - job["started_at"], 1)
 
         done_payload = {
             "type": "done",
+            "model": model,
             "input_tokens": total_input_tokens,
+            "cached_tokens": total_cached_tokens,
             "output_tokens": total_output_tokens,
-            "cost_usd": round(cost_usd, 5),
+            "thoughts_tokens": total_thoughts_tokens,
+            "cost_usd": round(total_cost_usd, 5),
             "cost_eur": round(cost_eur, 5),
             "duration": duration
         }
+        model_msg["model"] = model
         model_msg["is_generating"] = False
         model_msg["duration"] = duration
         model_msg["usage"] = done_payload
@@ -1273,7 +1632,7 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
         # Export latest work
         try:
             with open(LATEST_WORK_FILE, "w", encoding="utf-8") as f:
-                f.write(f"# Latest Argon/Carbon Work ({time.strftime('%Y-%m-%d %H:%M:%S')})\n\n")
+                f.write(f"# Latest Studio Work ({time.strftime('%Y-%m-%d %H:%M:%S')})\n\n")
                 f.write(f"**Chat:** {convo.get('title')}\n")
                 f.write(f"**Model:** {model}\n\n")
                 f.write(f"### Last Response\n\n{model_msg.get('text', '')}\n")
@@ -1303,12 +1662,12 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
 
 @app.route("/api/chat", methods=["POST"])
 def chat():
-    data = request.get_json(force=True)
+    data = request.get_json(silent=True) or {}
     cid = data.get("conversation_id")
     if not cid:
         cid = str(uuid.uuid4())
 
-    model = data.get("model", "gemini-4-argon")
+    model = data.get("model", DEFAULT_MODEL)
     thinking_level = data.get("thinking_level", "high")
     system_instruction = data.get("system_instruction")
     raw_contents = data.get("contents", [])
@@ -1481,7 +1840,7 @@ def stream_existing_chat():
 
 @app.route("/api/chat/abort", methods=["POST"])
 def abort_chat():
-    data = request.get_json(force=True)
+    data = request.get_json(silent=True) or {}
     cid = data.get("conversation_id")
     if cid:
         with ACTIVE_JOBS_LOCK:
@@ -1500,7 +1859,7 @@ def abort_chat():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 4321))
     print(f"=====================================================")
-    print(f"  Gemini 4 Argon & Carbon Studio Server Running")
+    print(f"  Gemini 4 Studio Server Running (Carbon/Neon/Hydrogen)")
     print(f"  URL: http://localhost:{port}")
     print(f"  Auth Mode: {initial_settings.get('auth_mode')}")
     print(f"  Project: {initial_settings.get('gcp_project')}")
