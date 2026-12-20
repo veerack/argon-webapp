@@ -348,6 +348,28 @@
     @media(prefers-reduced-motion:reduce) {
       *,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
     }
+    #modelDropdownMenu {width:min(360px, calc(100vw - 42px));max-height:min(480px,48dvh);background:#222227;border-color:#424049;padding:0 6px 6px;overscroll-behavior:contain}
+    #modelDropdownMenu [hidden],#providerDialog [hidden] {display:none!important}
+    #modelBtnLabel {max-width:min(36vw,235px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #pickerHead {position:sticky;top:0;background:#222227;z-index:1;padding:8px 4px}
+    #pickerSearch,#providerDialog :is(input,select) {width:100%;padding:10px 12px;border:1px solid #49484d;border-radius:10px;background:#17171b;color:white;outline-color:var(--accent)}
+    #providerSetup,#providerHint {color:var(--accent);font-size:12px;padding:4px 8px;text-align:left}
+    #providerHint {max-width:100%;overflow-wrap:anywhere}
+    #providerGroups summary {list-style:none;padding:11px 8px;color:#eee;cursor:pointer;border-top:1px solid #36353c}
+    #providerGroups summary::before {content:'›';display:inline-block;margin-right:8px;color:var(--accent)}
+    #providerGroups details[open] summary::before {transform:rotate(90deg)}
+    #providerGroups small {float:right;font-size:11px;color:#b8b5c3}
+    #providerGroups button {display:block;width:100%;text-align:left;padding:7px 12px;border-radius:8px;overflow-wrap:anywhere}
+    #providerGroups button:hover,#providerGroups summary:hover {background:#ffffff0b}
+    #providerGroups .setup,#providerDialog a {color:var(--accent)}
+    #modelDropdownMenu .picked {background:#40374e;color:#efe2ff}
+    #providerDialog {margin:auto;width:min(410px,94vw);max-height:92dvh;background:#222227;color:#efeff1;border:1px solid #47454e;border-radius:18px;padding:22px;font-size:14px}
+    #providerDialog::backdrop {background:#0009}
+    #providerForm {display:grid;gap:14px;min-width:0;grid-template-columns:minmax(0,1fr)}
+    #providerStatus {color:#bdbbc7;font-size:13px;overflow-wrap:anywhere}
+    #providerForm button {padding:8px 12px;background:#38373e;border-radius:10px}
+    #providerForm [name=connect] {background:var(--accent);color:#241838}
+    @media(max-width:800px){#promptBox #modelDropdownMenu {position:fixed;inset:8dvh auto auto 5vw;width:90vw;max-height:60dvh}}
   </style>
 </head>
 <body class="h-full flex flex-col antialiased overflow-hidden select-none">
@@ -487,6 +509,7 @@
               <!-- Dynamically populated attachment chips -->
             </div>
 
+            <button type="button" id="providerHint" class="hidden"></button>
             <!-- Textarea -->
             <div class="px-3.5 pt-3 pb-1">
               <textarea
@@ -524,6 +547,10 @@
                   </button>
 
                   <div id="modelDropdownMenu" class="hidden absolute bottom-full mb-2 left-0 w-56 bg-[#181a24] border border-[#262836] rounded-xl shadow-2xl p-1 z-50 text-xs">
+                    <div id="pickerHead">
+                      <input type="search" id="pickerSearch" aria-label="Search models" placeholder="Search models or providers…" autocomplete="off">
+                      <button type="button" id="providerSetup">Manage providers →</button>
+                    </div>
                     <button type="button" data-model="gemini-4-carbon" class="model-option w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left hover:bg-white/5 text-zinc-200 hover:text-white transition">
                       <div class="flex items-center gap-2">
                         <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
@@ -552,6 +579,7 @@
                       </div>
                       <span class="text-[10px] text-zinc-500">Workhorse</span>
                     </button>
+                    <div id="providerGroups"></div>
                   </div>
                 </div>
 
@@ -714,6 +742,24 @@
   </div>
 
   <!-- Studio Settings Modal -->
+  <dialog id="providerDialog" aria-labelledby="providerTitle">
+    <form id="providerForm" autocomplete="off">
+      <div class="flex items-center justify-between">
+        <h2 id="providerTitle" class="text-lg font-medium">Model providers</h2>
+        <button type="button" aria-label="Close" onclick="providerDialog.close()">✕</button>
+      </div>
+      <select aria-label="Provider" name="provider"></select>
+      <a id="providerLink" target="_blank" rel="noopener noreferrer"></a>
+      <input name="account" placeholder="Cloudflare account ID" aria-label="Cloudflare account ID">
+      <input name="key" type="password" placeholder="API key" aria-label="API key" autocomplete="new-password">
+      <p role="status" id="providerStatus"></p>
+      <div class="flex gap-2 flex-wrap">
+        <button name="connect" type="submit">Set session key</button>
+        <button name="forget" type="submit">Forget key</button>
+        <button name="refresh" type="submit">Refresh models</button>
+      </div>
+    </form>
+  </dialog>
   <div id="settingsModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="bg-surface border border-borderLight rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
       <!-- Header -->
@@ -740,9 +786,10 @@
       <!-- Form Body -->
       <div class="flex-1 overflow-y-auto p-5 space-y-5 text-xs select-text">
         
+        <button id="manageProviders" type="button" class="hidden text-violet-300" onclick="openProvider(providerList[0].id)">Manage other model providers →</button>
         <!-- Provider Mode Selection -->
         <div class="space-y-2">
-          <label class="block text-zinc-300 font-medium text-xs">AI Provider &amp; Authentication</label>
+          <label class="block text-zinc-300 font-medium text-xs">Google authentication</label>
           <div class="grid grid-cols-3 gap-1.5 bg-[#0d0f16] p-1 rounded-xl border border-border">
             <button type="button" id="authModeVertexBtn" class="py-2 px-2.5 rounded-lg text-xs font-medium transition text-center bg-white/10 text-white shadow-sm" onclick="setAuthModeTab('vertex')">
               Vertex AI (GCP)
@@ -1453,7 +1500,13 @@ note: git commands are strictly prohibited in this environment.</div>
     if (modelDropdownBtn) {
       modelDropdownBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (modelDropdownMenu) modelDropdownMenu.classList.toggle('hidden');
+        modelDropdownMenu.classList.toggle('hidden');
+        if (!modelDropdownMenu.classList.contains('hidden')) {
+          pickerSearch.value = '';
+          renderPicker();
+          modelDropdownMenu.scrollTop = 0;
+          if (!narrow.matches) pickerSearch.focus({preventScroll:true});
+        }
         if (thinkingDropdownMenu) thinkingDropdownMenu.classList.add('hidden');
       });
     }
@@ -1532,6 +1585,171 @@ note: git commands are strictly prohibited in this environment.</div>
       }
     };
 
+    const pickerSearch = document.getElementById('pickerSearch');
+    const providerGroups = document.getElementById('providerGroups');
+    const providerDialog = document.getElementById('providerDialog');
+    const providerForm = document.getElementById('providerForm');
+    const providerHint = document.getElementById('providerHint');
+    const providerStatus = document.getElementById('providerStatus');
+    let providerList = [];
+    let pendingModel = '';
+
+    function addProviderModels(rows) {
+      providerList = rows;
+      for (const p of rows) {
+        for (const mid of p.models) {
+          MODEL_CONFIG[p.id + '|' + mid] = {
+            label: p.name + ' · ' + mid.split('/').pop(),
+            name: mid, dot: 'bg-violet-400', provider: p.id
+          };
+        }
+      }
+      renderPicker();
+    }
+
+    function renderPicker() {
+      const q = pickerSearch.value.trim().toLowerCase();
+      const matches = text => text.toLowerCase().includes(q);
+      let count = 0;
+      for (const btn of modelDropdownMenu.querySelectorAll('.model-option')) {
+        btn.hidden = !matches('Google Gemini ' + btn.dataset.model + ' ' + btn.textContent);
+        if (!btn.hidden) count++;
+        btn.classList.toggle('picked', currentModel === btn.dataset.model);
+      }
+      providerGroups.replaceChildren();
+      for (const p of providerList) {
+        const ids = p.models.filter(id => matches(p.name + ' ' + p.tier + ' ' + id));
+        if (!ids.length && !matches(p.name + ' ' + p.tier)) continue;
+        count++;
+        const group = document.createElement('details');
+        group.open = !!q || currentModel.startsWith(p.id + '|');
+        const title = document.createElement('summary');
+        title.textContent = p.name + ' · ' + ids.length;
+        const tier = document.createElement('small');
+        tier.textContent = p.tier;
+        title.append(tier);
+        const setup = document.createElement('button');
+        setup.className = 'setup';
+        setup.textContent = p.local ? 'Find installed models' : p.ready ? 'Manage API key' : 'Add API key';
+        setup.onclick = () => openProvider(p.id);
+        group.append(title, setup);
+        for (const id of ids) {
+          const btn = document.createElement('button');
+          const value = p.id + '|' + id;
+          btn.textContent = id;
+          btn.className = value === currentModel ? 'picked' : '';
+          btn.onclick = () => {
+            if (!p.ready) return openProvider(p.id, value);
+            setModel(value);
+            modelDropdownMenu.classList.add('hidden');
+            messageInput.focus();
+          };
+          group.append(btn);
+        }
+        providerGroups.append(group);
+      }
+      if (!q && providerList.length) {
+        const total = providerList.reduce((n,p) => n + p.models.length, 0);
+        pickerSearch.placeholder = 'Search ' + (total + count - providerList.length) + ' model routes';
+      }
+      if (!count) providerGroups.textContent = 'No matching models';
+    }
+
+    pickerSearch.oninput = renderPicker;
+    pickerSearch.onkeydown = e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        modelDropdownMenu.querySelector('.model-option:not([hidden]), details[open] button:not(.setup)')?.click();
+      }
+    };
+
+    function openProvider(id, model = '') {
+      pendingModel = model;
+      modelDropdownMenu.classList.add('hidden');
+      providerForm.reset();
+      providerForm.elements.provider.value = id;
+      showProvider();
+      providerDialog.showModal();
+    }
+
+    function showProvider() {
+      const fields = providerForm.elements;
+      const p = providerList.find(item => item.id === fields.provider.value);
+      fields.key.value = fields.account.value = '';
+      fields.key.hidden = fields.connect.hidden = p.local;
+      fields.account.hidden = p.id !== 'cloudflare';
+      fields.refresh.hidden = !p.refresh;
+      fields.forget.hidden = !p.session;
+      const link = document.getElementById('providerLink');
+      link.href = p.link;
+      link.textContent = p.local ? 'Download ' + p.name : 'Get a key from ' + p.name;
+      providerStatus.textContent = p.local ? 'Start the local server and refresh to find installed models.' :
+        p.tier + ' · ' + (p.session ? 'Session key set' : p.ready ? 'Environment key set' : 'Key required') +
+        '. Use a free account. Paid keys can incur charges. Keys entered here expire on server restart. For persistence set ' +
+        p.id.toUpperCase() + '_API_KEY' + (p.id === 'cloudflare' ? ' and CLOUDFLARE_ACCOUNT_ID' : '') + '.';
+    }
+
+    providerForm.elements.provider.onchange = () => { pendingModel = ''; showProvider(); };
+    providerDialog.onclose = () => {
+      pendingModel = '';
+      providerForm.reset();
+    };
+    providerForm.onsubmit = async e => {
+      e.preventDefault();
+      const fields = providerForm.elements;
+      const pid = fields.provider.value;
+      const action = e.submitter?.name || 'connect';
+      const key = fields.key.value.trim();
+      if (action === 'connect' && !key) {
+        providerStatus.textContent = 'Enter an API key first.';
+        fields.key.focus();
+        return;
+      }
+      const payload = action === 'refresh' ? {action} :
+        {action:'configure', key:action === 'forget' ? '' : key, account:fields.account.value.trim()};
+      providerStatus.textContent = 'Updating…';
+      fields.provider.disabled = true;
+      for (const button of providerForm.querySelectorAll('button[type=submit]')) button.disabled = true;
+      try {
+        const res = await fetch('/api/providers/' + pid, {
+          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
+        });
+        const rows = await res.json();
+        if (!res.ok) throw new Error(rows.error);
+        addProviderModels(rows);
+        const p = rows.find(row => row.id === pid);
+        showProvider();
+        if (action === 'refresh') {
+          providerStatus.textContent = p.models.length + ' models found. Open the model picker to select one.';
+        } else if (action === 'connect' && pendingModel) {
+          setModel(pendingModel);
+          providerDialog.close();
+          messageInput.focus();
+        }
+      } catch (error) {
+        providerStatus.textContent = error.message;
+      } finally {
+        fields.provider.disabled = false;
+        for (const button of providerForm.querySelectorAll('button[type=submit]')) button.disabled = false;
+      }
+    };
+
+    async function loadProviders() {
+      try {
+        const res = await fetch('/api/providers');
+        if (!res.ok) throw new Error();
+        const rows = await res.json();
+        if (!Array.isArray(rows) || !rows.length) throw new Error();
+        for (const p of rows) providerForm.elements.provider.add(new Option(p.name, p.id));
+        addProviderModels(rows);
+        document.getElementById('manageProviders').classList.remove('hidden');
+        document.getElementById('providerSetup').onclick = () => openProvider(
+          MODEL_CONFIG[currentModel]?.provider || providerList[0].id);
+      } catch {
+        document.getElementById('providerSetup').textContent = 'Providers unavailable · restart Argon';
+      }
+    }
+
     const THINKING_LABELS = {
       xhigh: 'XHigh',
       high: 'High',
@@ -1542,7 +1760,10 @@ note: git commands are strictly prohibited in this environment.</div>
 
     function resolveModelId(modelId) {
       const m = LEGACY_MODEL_ALIASES[modelId] || modelId;
-      return MODEL_CONFIG[m] ? m : 'gemini-4-carbon';
+      if (typeof m === 'string' && m.includes('|') && !MODEL_CONFIG[m]) {
+        MODEL_CONFIG[m] = {label:'Unavailable · ' + m.split('|')[1], name:m, dot:'bg-zinc-400', provider:m.split('|')[0]};
+      }
+      return Object.hasOwn(MODEL_CONFIG, m) ? m : 'gemini-4-carbon';
     }
 
     function updateThinkingOptionsForModel(modelId) {
@@ -1559,7 +1780,25 @@ note: git commands are strictly prohibited in this environment.</div>
 
     function setModel(modelId, save = true) {
       const resolved = resolveModelId(modelId);
+      if (save && isGenerating) return;
+      if (save && resolved.includes('|') && activeMessages.length &&
+          currentModel.split('|')[0] !== resolved.split('|')[0]) {
+        const name = providerList.find(p => p.id === resolved.split('|')[0])?.name;
+        if (!confirm('Future messages will send recent chat history and text attachments to ' + name + '. Switch provider?')) return;
+      }
       currentModel = resolved;
+      const external = resolved.includes('|');
+      for (const control of [thinkingDropdownBtn, toolsToggleBtn, mcpToggleBtn]) {
+        control.hidden = external;
+        control.style.display = external ? 'none' : '';
+      }
+      providerHint.classList.toggle('hidden', !external);
+      if (external) {
+        const provider = providerList.find(p => p.id === MODEL_CONFIG[resolved].provider);
+        providerHint.textContent = provider ? provider.name + ' · ' + provider.tier + ' · Text only · Chat history included' : 'Provider unavailable';
+        providerHint.onclick = () => provider && openProvider(provider.id);
+      }
+      modelDropdownBtn.title = resolved.replace('|', ' · ');
       const cfg = MODEL_CONFIG[resolved];
 
       if (modelBtnLabel) modelBtnLabel.innerText = cfg.label;
@@ -2469,6 +2708,7 @@ note: git commands are strictly prohibited in this environment.</div>
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        if (providerDialog.open) return;
         const modal = document.querySelector('[id$="Modal"]:not(.hidden)');
         if (modal) {
           modal.querySelector('[id^="close"]')?.click();
@@ -2937,6 +3177,19 @@ note: git commands are strictly prohibited in this environment.</div>
       const text = messageInput.value.trim();
       if (!text && attachedFiles.length === 0) return;
       if (isGenerating) return;
+      if (currentModel.includes('|')) {
+        const [pid, mid] = currentModel.split('|');
+        const p = providerList.find(item => item.id === pid);
+        if (!p?.models.includes(mid)) {
+          alert('Refresh this provider or select another model before sending.');
+          return;
+        }
+        if (!p.ready) return openProvider(pid, currentModel);
+        if (attachedFiles.some(f => f.data) || activeMessages.slice(-59).some(m => m.files?.some(f => f.data))) {
+          alert('This provider supports text only. Remove images or start a new conversation.');
+          return;
+        }
+      }
 
       if (!currentConversationId) {
         currentConversationId = 'c-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
@@ -3050,7 +3303,7 @@ note: git commands are strictly prohibited in this environment.</div>
               conversation_id: cid,
               model: currentModel,
               thinking_level: currentThinkingLevel,
-              enable_tools: toolsEnabled,
+              enable_tools: !currentModel.includes('|') && toolsEnabled,
               contents: contentsPayload
             }),
             signal: activeAbortController.signal
@@ -3062,7 +3315,10 @@ note: git commands are strictly prohibited in this environment.</div>
           });
         }
 
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (!response.ok) {
+          const info = await response.json().catch(() => ({}));
+          throw new Error(info.error || 'HTTP ' + response.status);
+        }
 
         const reader = response.body.getReader();
         const decoder = new TextDecoder('utf-8');
@@ -3200,6 +3456,7 @@ note: git commands are strictly prohibited in this environment.</div>
                     activeMessages[assistantMsgIndex].usage = data;
                   }
                 } else if (data.type === 'error') {
+                  streamContent += '\n\n[Error: ' + data.message + ']';
                   const curContentElem = document.getElementById('liveContentStream');
                   if (curContentElem) {
                     curContentElem.innerHTML += `<div class="p-3 my-2 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs">${escapeHtml(data.message)}</div>`;
@@ -3212,6 +3469,7 @@ note: git commands are strictly prohibited in this environment.</div>
 
       } catch (err) {
         if (err.name !== 'AbortError') {
+          streamContent += '\n\n[Generation error: ' + err.message + ']';
           const curContentElem = document.getElementById('liveContentStream');
           if (curContentElem) {
             curContentElem.innerHTML += `<div class="p-3 my-2 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs">Generation error: ${escapeHtml(err.message)}</div>`;
@@ -3643,7 +3901,7 @@ note: git commands are strictly prohibited in this environment.</div>
     // Init: Load conversations & open latest or start new
     async function init() {
       setModel(currentModel, false);
-      await loadStudioSettings();
+      await Promise.all([loadStudioSettings(), loadProviders()]);
       await loadMcpServers();
       await loadConversationsList();
       if (conversations.length > 0) {

@@ -1,0 +1,137 @@
+{
+  "openrouter": [
+    "google/gemma-4-26b-a4b-it:free",
+    "google/gemma-4-31b-it:free",
+    "liquid/lfm-3-1.7b:free",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "nvidia/nemotron-3.5-lightning:free",
+    "nvidia/nemotron-3.5-super-vl:free",
+    "openrouter/free",
+    "prime-intellect/intellect-4:free",
+    "recursive/flint-v1.1:free",
+    "z-ai/glm-5.3:free",
+    "~recursive/flint-latest:free",
+    "~z-ai/glm-latest:free"
+  ],
+  "aihubmix": [
+    "agents-a1-free",
+    "dots-3-note-preview-free",
+    "ernie-5.5-flash-preview-free",
+    "flint-latest-free",
+    "flint-v1.0-free",
+    "flint-v1.1-free",
+    "gemma-4-26b-a4b-it-free",
+    "gemma-4-31b-it-free",
+    "glm-4.7-flash-free",
+    "glm-5.3-free",
+    "glm-latest-free",
+    "intellect-4-free",
+    "intern-s2-free",
+    "lfm-2.5-2.6b-free",
+    "lfm-3-1.7b-free",
+    "meta-llama/llama-3.1-405b-instruct:free",
+    "meta-llama/llama-3.1-70b-instruct:free",
+    "meta-llama/llama-3.1-8b-instruct:free",
+    "meta-llama/llama-3.2-11b-vision-instruct:free",
+    "meta-llama/llama-3.2-3b-instruct:free",
+    "mimo-v2-flash-free",
+    "mistralai/mistral-7b-instruct:free",
+    "nemotron-3-nano-omni-30b-a3b-reasoning-free",
+    "nemotron-3-ultra-550b-a55b-free",
+    "nemotron-3.5-lightning-free",
+    "nemotron-3.5-super-vl-free",
+    "north-mini-code-free",
+    "particle-1-free",
+    "qwen3.6-plus-preview-free",
+    "xiaomi-mimo-v2.6-flash-free",
+    "xiaomi-mimo-v2.6-pro-free"
+  ],
+  "requesty": [
+    "google/gemma-4-31b-it",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/nemotron-3.5-lightning-30b-a3b"
+  ],
+  "vercel": [
+    "nvidia/nemotron-3.5-lightning-free",
+    "recursive/flint-v1.1",
+    "stealth/glyph-cluster",
+    "subquadratic/subq-savant-1.4"
+  ],
+  "zai": [
+    "glm-4.7-flash",
+    "glm-4.5-flash",
+    "glm-4.6v-flash"
+  ],
+  "groq": [
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
+    "qwen/qwen3.8-27b"
+  ],
+  "cloudflare": [
+    "@cf/swiss-ai/apertus-v1.5-8b",
+    "@cf/cloudflare/clairic",
+    "@cf/cloudflare/clairic-flash",
+    "@cf/cloudflare/clef",
+    "@cf/cloudflare/clef-2",
+    "@cf/cloudflare/clef-flash",
+    "@cf/cloudflare/clef-omni",
+    "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+    "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+    "@cf/utter-project/eurollm-9b-it",
+    "@cf/google/gemma-4-26b-a4b-it",
+    "@cf/aisingapore/gemma-sea-lion-v4-27b-it",
+    "@cf/zai-org/glm-4.7-flash",
+    "@cf/zai-org/glm-5.3",
+    "@cf/openai/gpt-oss-120b",
+    "@cf/openai/gpt-oss-20b",
+    "@cf/ibm-granite/granite-4.0-h-micro",
+    "@cf/thinkingmachines/inkling-2-small",
+    "@cf/meta/llama-3.2-11b-vision-instruct",
+    "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "@cf/meta/llama-4-scout-17b-16e-instruct",
+    "@cf/mistralai/mistral-small-3.1-24b-instruct",
+    "@cf/qwen/qwen2.5-coder-32b-instruct",
+    "@cf/qwen/qwen3.8-27b"
+  ],
+  "sambanova": [
+    "gpt-oss-120b",
+    "gemma-4-31B-it"
+  ],
+  "cerebras": [
+    "gpt-oss-120b",
+    "qwen-3.8-27b"
+  ],
+  "cohere": [
+    "command-a-plus-05-2026",
+    "command-a-03-2025",
+    "command-r7b-12-2024",
+    "command-a-reasoning-08-2025",
+    "command-a-vision-07-2025",
+    "command-r-08-2024",
+    "command-r-plus-08-2024"
+  ],
+  "nvidia": [
+    "google/gemma-3-12b-it",
+    "google/gemma-3-4b-it",
+    "minimaxai/minimax-m3.1-flash",
+    "moonshotai/kimi-k3.1-pro",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/nemotron-3.5-bolt-e4b",
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "poolside/laguna-xs-2.1",
+    "qwen/qwen4-35b-a3b",
+    "stepfun-ai/step-5-preview",
+    "thinkingmachines/inkling-2-mini",
+    "thinkingmachines/inkling-2-small",
+    "z-ai/glm-5.3-flash"
+  ],
+  "poolside": [
+    "poolside/laguna-s-2.1"
+  ],
+  "ollama": [],
+  "lmstudio": []
+}

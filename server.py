@@ -1,4 +1,5 @@
 import os
+import providers
 import sys
 import json
 import time
@@ -803,6 +804,28 @@ def save_conversations_data(convos):
 def index():
     return send_from_directory(".", "index.html")
 
+@app.get("/api/providers")
+def list_providers():
+    return jsonify(providers.catalog())
+
+
+@app.post("/api/providers/<pid>")
+def update_provider(pid):
+    if pid not in providers.PROVIDERS:
+        return jsonify(error="Unknown provider."), 404
+    data = request.get_json(silent=True) or {}
+    try:
+        if data.get("action") == "refresh":
+            providers.refresh(pid)
+        elif data.get("action") == "configure":
+            providers.configure(pid, data.get("key", "").strip(), data.get("account", "").strip())
+        else:
+            return jsonify(error="Unknown action."), 400
+    except (ValueError, AttributeError) as exc:
+        return jsonify(error=str(exc)), 400
+    return list_providers()
+
+
 @app.route("/api/models")
 def get_models():
     settings = load_settings()
@@ -1131,7 +1154,13 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
     def is_aborted():
         return job.get("stop_requested", False) or job.get("current_gen_id") != gen_id
 
-    model, thinking_level, alias_notice, clamp_notice = resolve_model_and_thinking(model, thinking_level)
+    pid, _, remote_id = model.partition("|")
+    external = pid in providers.PROVIDERS
+    if external:
+        alias_notice = clamp_notice = None
+        enable_tools = False
+    else:
+        model, thinking_level, alias_notice, clamp_notice = resolve_model_and_thinking(model, thinking_level)
 
     all_decls = []
     if enable_tools:
@@ -1193,7 +1222,7 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
     convo["updatedAt"] = time.time()
     save_conversations_data(convos)
 
-    if client is None:
+    if not external and client is None:
         err_msg = "AI client is not configured. Open Settings and configure your Google Cloud Project ID (Vertex AI) or API Key."
         model_msg["is_generating"] = False
         model_msg["text"] = err_msg
@@ -1282,7 +1311,17 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
                 emit_job_event(cid, {"type": "content", "text": warn})
 
     try:
-        while True:
+        if external:
+            for chunk in providers.stream(pid, remote_id, formatted_contents, is_aborted):
+                if is_aborted():
+                    break
+                model_msg["text"] += chunk
+                emit_job_event(cid, {"type": "content", "text": chunk})
+                persist_progress()
+            if job["current_gen_id"] != gen_id:
+                return
+
+        while not external:
             if is_aborted():
                 break
 
@@ -1621,6 +1660,9 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
             "cost_eur": round(cost_eur, 5),
             "duration": duration
         }
+        if external:
+            # Unknown usage and billing must not appear as zero cost.
+            done_payload = {"type": "done", "model": model, "duration": duration}
         model_msg["model"] = model
         model_msg["is_generating"] = False
         model_msg["duration"] = duration
@@ -1648,15 +1690,18 @@ def run_generation_worker(cid, gen_id, model, thinking_level, effective_instruct
             print(f"Error exporting latest work: {e}")
 
     except Exception as e:
-        err_msg = str(e)
+        if job["current_gen_id"] != gen_id:
+            return
+        err_msg = str(e) if not external or isinstance(e, ValueError) else "Provider request failed."
         model_msg["is_generating"] = False
         model_msg["text"] = (model_msg.get("text") or "") + f"\n\n[Error: {err_msg}]"
         persist_progress(force=True)
         emit_job_event(cid, {"type": "error", "message": err_msg})
     finally:
         with ACTIVE_JOBS_LOCK:
-            job["status"] = "idle"
-            job["stop_requested"] = False
+            if job["current_gen_id"] == gen_id:
+                job["status"] = "idle"
+                job["stop_requested"] = False
 
 # --- Chat & Agentic Function Calling Endpoints ---
 
@@ -1676,7 +1721,16 @@ def chat():
     if not raw_contents:
         return jsonify({"error": "No messages provided"}), 400
 
-    base_instruction = get_system_instruction()
+    if not isinstance(model, str):
+        return jsonify(error="Invalid model."), 400
+    if "|" in model:
+        pid, _, mid = model.partition("|")
+        if mid not in providers.models.get(pid, []):
+            return jsonify(error="Model unavailable. Refresh the provider list and choose a model."), 400
+        if any(f.get("data") for m in raw_contents for f in m.get("files", [])):
+            return jsonify(error="Use a text-only conversation with this provider."), 400
+        enable_tools = False
+    base_instruction = "" if "|" in model else get_system_instruction()
     effective_instruction = f"{base_instruction}\n\n{system_instruction}" if system_instruction else base_instruction
 
     formatted_contents = []

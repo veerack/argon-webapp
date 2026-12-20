@@ -112,3 +112,23 @@ When launching for the first time, click the **Settings** button (gear icon) in 
 - All conversation history, settings, and workspace preferences are saved locally in the `data/` folder on your machine.
 - Requests route directly from your local machine to Google Cloud Vertex AI via the official Google GenAI SDK.
 - The `.gitignore` is pre-configured to keep your `data/` folder, credentials, and conversation logs out of version control.
+
+## Free and local chat models
+
+Open the model picker and search by model, provider or tier. Expand a provider to select a route. Use **Manage providers** to add or remove a session key, get a key from the provider, or refresh supported catalogs. Keys are held by this local server until restart and shared by tabs using it. Key status indicates configuration only. The first chat request checks access.
+
+For persistent configuration, set the provider ID in uppercase followed by `_API_KEY` in the server environment or in the existing user file `~/.gemini/.env`. Keep that file private and outside the project. Environment keys become available again when a session override is removed. Cloudflare also requires `CLOUDFLARE_ACCOUNT_ID`.
+
+| Provider ID | Access |
+| --- | --- |
+| [openrouter](https://openrouter.ai/openrouter/free), [aihubmix](https://aihubmix.com/models/free), [requesty](https://docs.requesty.ai/quickstart), [vercel](https://vercel.com/docs/ai-gateway/pricing) | Free routes or zero token pricing. Refreshable public catalogs. |
+| [zai](https://docs.z.ai/guides/overview/pricing) | Free Flash variants |
+| [groq](https://console.groq.com/docs/rate-limits), [cloudflare](https://developers.cloudflare.com/workers-ai/platform/pricing/), [sambanova](https://docs.sambanova.ai/docs/en/models/rate-limits) | Free account quotas |
+| [cerebras](https://inference-docs.cerebras.ai/support/rate-limits), [cohere](https://docs.cohere.com/v2/docs/rate-limits), [nvidia](https://build.nvidia.com/), [poolside](https://poolside.ai/models) | Trials, evaluation or promotional access. Check eligibility and expiry. |
+| [ollama](https://docs.ollama.com/quickstart), [lmstudio](https://lmstudio.ai/docs/developer/openai-compat) | Start a local server with a chat model on port 11434 or 1234 respectively, then refresh. |
+
+The included catalog is a snapshot. Refreshes update the running server only. Provider availability, logging, quotas and prices can change. Use free-only accounts and check provider billing settings before sending requests. Argon cannot enforce a spending limit on a paid key.
+
+These routes stream text and accept text attachments. Recent messages and their text files go to the selected provider, which may use downstream inference partners. Start a new chat to avoid sharing earlier context. Workspace actions, MCP, image attachments and thinking controls remain on the Gemini path. Argon never retries a provider failure against another provider.
+
+Run `python -m unittest test_providers` for offline checks.
