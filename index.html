@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Gemini 4 · Carbon &amp; Neon Studio</title>
+  <title>Argon · Gemini Studio</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.2.4/purify.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -267,6 +267,87 @@
       border-radius: 0.75rem;
       box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.45);
     }
+    :root { --accent:#d3b6ff; --line:#313137; --panel:#222227; --ease:cubic-bezier(.2,.8,.2,1) }
+    body {height:100dvh!important}
+    body main.bg-bg, main header, #sidebar {background:#17171b;border-color:var(--line)}
+    main header.h-12 {height:56px}
+    header div {min-width:0}
+    header>div:last-child {flex-shrink:0}
+    #workspaceIndicatorLabel {max-width:18vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #topModelIndicator,.glass-shine-beam,#ideas,#shade {display:none}
+    #sidebar {background:#141418;transition:margin-left .22s var(--ease)}
+    .brand {display:flex;align-items:center;gap:10px;padding:20px 20px 8px;font-size:19px;font-weight:500}
+    .brand svg,#ideas span {color:var(--accent)}
+    #newChatBtn {background:#382f46;color:#eadcff;border:0;border-radius:9px;font-size:14px}
+    #newChatBtn:hover {background:#493c5c}
+    #chatSearchInput {background:transparent;border-color:var(--line);padding:10px;font-size:13px}
+    #conversationsList [data-cid] {min-height:32px}
+    #conversationsList>div[data-cid] {padding-block:3px}
+    #messagesContainer {min-height:0;overscroll-behavior:contain}
+    #composer {position:relative}
+    #promptBox {background:var(--panel);border-color:#39393f;box-shadow:0 6px 24px #0002;padding:5px;border-radius:20px;transition:border-color .16s,box-shadow .16s}
+    #promptBox:focus-within {border-color:#987db8;box-shadow:0 0 0 3px #bc98ed10}
+    #messageInput {font-size:16px;min-height:44px;max-height:24dvh;caret-color:var(--accent)}
+    #promptBox button,header button {min-height:32px}
+    #promptBox :is(#modelDropdownBtn,#thinkingDropdownBtn),header :is(#workspaceIndicatorPill,#terminalToggleBtn) {color:#dedde4;background:transparent;border:1px solid #ffffff1a;border-radius:20px;padding-inline:10px}
+    #sendBtn,#latest {background:var(--accent);color:#271934;width:36px;height:36px;border-radius:12px}
+    #sendBtn:disabled {opacity:.55}
+    #latest {position:absolute;left:50%;top:-46px;margin-left:-18px;border-radius:50%;font-size:21px;box-shadow:0 3px 14px #0005}
+    #emptyState {padding:0}
+    #emptyState svg {width:64px;color:var(--accent);margin:0 auto 18px}
+    #emptyState h2 {font-size:clamp(24px,3vw,36px);letter-spacing:-.035em;font-weight:500;color:#faf9fc}
+    main:has(#emptyState:not(.hidden)) #messagesContainer {display:flex;align-items:end;padding-block:12px 32px}
+    main:has(#emptyState:not(.hidden)) #composer {margin-bottom:clamp(0px,36dvh - 110px,32dvh)}
+    main:has(#emptyState:not(.hidden)) #ideas {display:flex;justify-content:center;gap:12px;margin-top:24px}
+    #ideas button {display:flex;align-items:center;gap:8px;border:1px solid #655579;border-radius:24px;padding:8px 16px;font-size:13px}
+    #ideas span {font:16px monospace}
+    #ideas button:hover,#promptBox button:not(#sendBtn):hover {background:#ffffff0d}
+    body :is(button,input,a,[tabindex]):focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+    body button {transition:background-color .15s,color .15s,opacity .15s,scale .15s var(--ease)}
+    body button:active:not(:disabled) {scale:.97}
+    @keyframes reveal {from {opacity:0;transform:translateY(5px)}}
+    [id$="Modal"]:not(.hidden)>div,[id$="DropdownMenu"]:not(.hidden),#latest:not(.hidden),#emptyState:not(.hidden) {animation:reveal .18s var(--ease)}
+    [id$="DropdownMenu"] {max-height:44dvh;overflow:auto}
+    [id$="Modal"]>div {max-height:92dvh;overflow:auto}
+    @media(max-width:800px) {
+      #sidebar {position:fixed;inset:0 auto 0 0;transition:transform .22s var(--ease),visibility .22s}
+      #sidebar.-ml-64 {margin:0;transform:translateX(-100%);visibility:hidden}
+      #sidebar:not(.-ml-64)~#shade {display:block;position:fixed;inset:0;background:#0008;z-index:25}
+      #fileViewerSidebar {position:fixed;inset:0;width:100%;max-width:none;min-width:0}
+      #conversationsList button {opacity:1;padding:8px}
+      main header,#composer {padding-inline:10px}
+      #terminalToggleBtn span:last-child,#workspacePickerBtn span {display:none}
+      #workspaceIndicatorLabel {max-width:22vw}
+      #workspacePickerBtn {width:36px;justify-content:center}
+      #mcpToggleLabel {font-size:0}
+      #mcpToggleLabel::before {content:'MCP';font-size:12px}
+      #promptBox :is(#modelDropdownBtn,#thinkingDropdownBtn,#toolsToggleBtn,#mcpToggleBtn) {padding-inline:7px}
+      #promptBox>div:last-child>div:first-child {gap:4px}
+      #promptBox {padding:0}
+      #promptBox>div:last-child {padding-inline:8px;align-items:end}
+      #promptBox button {min-height:36px}
+      #promptBox .relative:has(>[id$="DropdownMenu"]) {position:static}
+      #promptBox [id$="DropdownMenu"] {left:8px}
+      #ideas button {font-size:12px;padding:8px}
+      #ideas span {display:none}
+      main:has(#emptyState:not(.hidden)) #ideas {gap:6px;margin-top:16px}
+    }
+    #attachmentsPreview {max-height:16dvh;overflow:auto}
+    @media(max-width:1000px) and (min-width:801px) {
+      #fileViewerSidebar {position:fixed;inset:0 0 0 auto;width:65%}
+    }
+    @media(max-height:450px) {
+      #composer {max-height:calc(100dvh - 56px);overflow:auto}
+      #promptBox [id$="DropdownMenu"] {position:fixed;bottom:10px;left:10px;max-height:80dvh}
+    }
+    @media(max-height:650px) {
+      main:has(#emptyState:not(.hidden)) #composer {margin-bottom:0}
+      main:has(#emptyState:not(.hidden)) #ideas {display:none}
+      #emptyState svg {display:none}
+    }
+    @media(prefers-reduced-motion:reduce) {
+      *,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+    }
   </style>
 </head>
 <body class="h-full flex flex-col antialiased overflow-hidden select-none">
@@ -275,6 +356,7 @@
             <!-- Left Sidebar (Antigravity Style) -->
     <aside id="sidebar" class="w-64 bg-[#090a0d] border-r border-[#171922] flex flex-col transition-all duration-200 z-30 shrink-0">
       
+      <div class="brand"><svg viewBox="0 0 32 26" width="30" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2 9 16 2 30 9 16 16Z M6 14 2 16 16 24 30 16 26 14"/></svg>Argon</div>
       <!-- Top Actions: New Chat & Search -->
       <div class="p-3 pb-2 border-b border-[#171922]">
         <div class="flex items-center gap-2">
@@ -283,7 +365,7 @@
               <line x1="12" y1="5" x2="12" y2="19"></line>
               <line x1="5" y1="12" x2="19" y2="12"></line>
             </svg>
-            <span>New Conversation</span>
+            <span>New chat</span>
           </button>
           <button id="toggleSidebarBtn" type="button" title="Collapse sidebar" class="p-2 rounded-xl border border-zinc-800 hover:border-zinc-700 text-zinc-400 hover:text-white hover:bg-white/5 transition">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -294,7 +376,7 @@
 
         <!-- Search Input -->
         <div class="mt-2.5">
-          <input id="chatSearchInput" type="text" placeholder="Filter conversations..." class="w-full bg-[#111219] border border-[#1d202d] focus:border-zinc-500 rounded-lg text-xs px-2.5 py-1.5 text-zinc-200 placeholder-zinc-500 outline-none transition font-sans">
+          <input id="chatSearchInput" aria-label="Search chats" type="text" placeholder="Search chats" class="w-full bg-[#111219] border border-[#1d202d] focus:border-zinc-500 rounded-lg text-xs px-2.5 py-1.5 text-zinc-200 placeholder-zinc-500 outline-none transition font-sans">
         </div>
       </div>
 
@@ -327,12 +409,13 @@
     </aside>
 
     <!-- Main Content Area -->
+    <button id="shade" aria-label="Close sidebar"></button>
     <main class="flex-1 flex flex-col h-full bg-bg relative min-w-0">
       
       <!-- Top Bar -->
       <header class="h-12 border-b border-border flex items-center justify-between px-4 bg-bg/80 backdrop-blur z-10 shrink-0">
         <div class="flex items-center gap-3">
-          <button id="openSidebarBtn" class="hidden p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-surface transition">
+          <button id="openSidebarBtn" aria-label="Open sidebar" class="hidden p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-surface transition">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
             </svg>
@@ -385,29 +468,19 @@
 
           <!-- Welcome Empty State -->
           <div id="emptyState" class="py-24 text-center">
-            <div class="w-14 h-14 rounded-2xl bg-[#13151f] border border-[#222534] flex items-center justify-center mx-auto mb-4 shadow-sm">
-              <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none">
-                <path d="M12 2C12 7.52285 7.52285 12 2 12C7.52285 12 12 16.4771 12 22C12 16.4771 16.4771 12 22 12C16.4771 12 12 7.52285 12 2Z" fill="url(#geminiLogoGrad)"/>
-                <defs>
-                  <linearGradient id="geminiLogoGrad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-                    <stop stop-color="#4E82EE"/>
-                    <stop offset="0.5" stop-color="#A56FF8"/>
-                    <stop offset="1" stop-color="#DF6589"/>
-                  </linearGradient>
-                </defs>
-              </svg>
-            </div>
-            <h2 class="text-lg font-medium text-white mb-1.5">Gemini 4 Studio</h2>
-            <p class="text-sm text-zinc-400 max-w-sm mx-auto">Carbon, Neon, Hydrogen &amp; 3.8 Flash for <span id="emptyStateWorkspaceLabel" class="font-mono text-emerald-400">workspace</span></p>
+            <svg viewBox="0 0 32 26" width="30" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2 9 16 2 30 9 16 16Z M6 14 2 16 16 24 30 16 26 14"/></svg>
+            <h2>What can I help with?</h2>
+            <span class="sr-only" id="emptyStateWorkspaceLabel"></span>
           </div>
         </div>
       </div>
 
       <!-- Chat Input Area (Floating Antigravity Style) -->
-      <div class="px-4 pb-4 shrink-0">
+      <div id="composer" class="px-4 pb-4 shrink-0">
+        <button id="latest" class="hidden" title="Jump to latest message" aria-label="Jump to latest message">↓</button>
         <div class="max-w-3xl mx-auto">
           
-          <div class="bg-[#12131b] border border-[#222432] focus-within:border-zinc-500/80 rounded-2xl shadow-2xl transition relative">
+          <div id="promptBox" class="bg-[#12131b] border border-[#222432] focus-within:border-zinc-500/80 rounded-2xl shadow-2xl transition relative">
             
             <!-- Attached Files Preview Bar -->
             <div id="attachmentsPreview" class="hidden px-3 pt-2.5 flex flex-wrap gap-2 border-b border-[#1c1e2a] pb-2 bg-[#0e0f16]">
@@ -419,7 +492,7 @@
               <textarea
                 id="messageInput"
                 rows="1"
-                placeholder="Ask anything, @ to mention, / for actions"
+                aria-label="Message Argon" placeholder="Message Argon…"
                 class="w-full bg-transparent text-sm text-zinc-100 placeholder-zinc-500 resize-none outline-none max-h-48 leading-relaxed font-sans"
                 style="height: 28px;"
               ></textarea>
@@ -557,8 +630,10 @@
 
           </div>
 
-          <div class="mt-2 text-center text-[11px] text-zinc-600">
-            Shift + Enter for new line · Direct workspace access
+          <div id="ideas">
+            <button data-start="Help me build a small app that "><span>&lt;/&gt;</span>Build an app</button>
+            <button data-start="Summarize the following document and highlight key decisions: "><span>≡</span>Summarize</button>
+            <button data-start="Brainstorm three approaches to "><span>✧</span>Brainstorm</button>
           </div>
         </div>
       </div>
@@ -1325,21 +1400,54 @@ note: git commands are strictly prohibited in this environment.</div>
     }
 
     // Sidebar toggles
-    if (toggleSidebarBtn) {
-      toggleSidebarBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        sidebar.classList.add('-ml-64');
-        if (openSidebarBtn) openSidebarBtn.classList.remove('hidden');
-      });
+    const narrow = matchMedia('(max-width: 800px)');
+    const shade = document.getElementById('shade');
+    function showHistory(open) {
+      sidebar.classList.toggle('-ml-64', !open);
+      sidebar.inert = !open;
+      openSidebarBtn.classList.toggle('hidden', open);
+      document.querySelector('main').inert = open && narrow.matches;
     }
+    showHistory(!narrow.matches);
+    narrow.addEventListener('change', () => showHistory(!narrow.matches));
+    toggleSidebarBtn.onclick = shade.onclick = () => {
+      showHistory(false);
+      openSidebarBtn.focus();
+    };
+    openSidebarBtn.onclick = () => {
+      showHistory(true);
+      toggleSidebarBtn.focus();
+    };
+    sidebar.addEventListener('click', event => {
+      if (narrow.matches && event.target.closest('#newChatBtn,div[data-cid]')) showHistory(false);
+    });
+    document.getElementById('ideas').addEventListener('click', event => {
+      const idea = event.target.closest('[data-start]');
+      if (!idea) return;
+      messageInput.setRangeText(idea.dataset.start, messageInput.selectionStart, messageInput.selectionEnd, 'end');
+      messageInput.dispatchEvent(new Event('input'));
+      messageInput.focus();
+    });
 
-    if (openSidebarBtn) {
-      openSidebarBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        sidebar.classList.remove('-ml-64');
-        openSidebarBtn.classList.add('hidden');
+    const latest = document.getElementById('latest');
+    let followStream = true;
+    let scrollFrame;
+    function followLatest() {
+      if (!followStream || scrollFrame) return;
+      scrollFrame = requestAnimationFrame(() => {
+        scrollFrame = null;
+        if (followStream) messagesContainer.scrollTop = messagesContainer.scrollHeight;
       });
     }
+    messagesContainer.addEventListener('scroll', () => {
+      const {scrollHeight, clientHeight, scrollTop} = messagesContainer;
+      followStream = scrollHeight - clientHeight - scrollTop < 48;
+      latest.classList.toggle('hidden', followStream);
+    }, {passive:true});
+    latest.onclick = () => {
+      followStream = true;
+      followLatest();
+    };
 
     // Dropdown toggles
     if (modelDropdownBtn) {
@@ -1511,7 +1619,7 @@ note: git commands are strictly prohibited in this environment.</div>
     });
 
     messageInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
         if (!sendBtn.disabled && !isGenerating) {
           handleSendMessage();
@@ -1949,6 +2057,10 @@ note: git commands are strictly prohibited in this environment.</div>
 
     // Render Messages
     function renderAllMessages(autoScroll = false) {
+      if (autoScroll || !activeMessages.length) {
+        followStream = true;
+        latest.classList.add('hidden');
+      }
       if (activeMessages.length === 0) {
         emptyState.classList.remove('hidden');
         loadEarlierContainer.classList.add('hidden');
@@ -1980,11 +2092,7 @@ note: git commands are strictly prohibited in this environment.</div>
 
       attachCodeBlockButtons(messagesList);
 
-      if (autoScroll) {
-        setTimeout(() => {
-          messagesContainer.scrollTop = messagesContainer.scrollHeight;
-        }, 60);
-      }
+      if (autoScroll) followLatest();
     }
 
     // --- LCS Diff Calculation & Helpers ---
@@ -2217,7 +2325,7 @@ note: git commands are strictly prohibited in this environment.</div>
         setTimeout(() => {
           const targetEl = document.getElementById('fv-diff-target');
           if (targetEl) {
-            targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            targetEl.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'center' });
           }
         }, 120);
 
@@ -2306,7 +2414,7 @@ note: git commands are strictly prohibited in this environment.</div>
         if (startLine) {
           setTimeout(() => {
             const targetEl = document.getElementById('fv-line-' + startLine);
-            if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (targetEl) targetEl.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'center' });
           }, 80);
         }
       } catch (err) {
@@ -2361,6 +2469,18 @@ note: git commands are strictly prohibited in this environment.</div>
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        const modal = document.querySelector('[id$="Modal"]:not(.hidden)');
+        if (modal) {
+          modal.querySelector('[id^="close"]')?.click();
+          return;
+        }
+        const menu = document.querySelector('[id$="DropdownMenu"]:not(.hidden)');
+        if (menu) {
+          menu.classList.add('hidden');
+          menu.previousElementSibling.focus();
+          return;
+        }
+        if (narrow.matches && !sidebar.inert) return shade.click();
         const fv = document.getElementById('fileViewerSidebar');
         if (fv && !fv.classList.contains('hidden')) {
           closeFileViewer();
@@ -2979,7 +3099,7 @@ note: git commands are strictly prohibited in this environment.</div>
                     curThoughtBody.innerHTML = renderMarkdownSafely(streamThoughts);
                     curThoughtBody.scrollTop = curThoughtBody.scrollHeight;
                   }
-                  messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                  followLatest();
                 } else if (data.type === 'tool_call') {
                   const newTc = {
                     name: data.name,
@@ -2996,7 +3116,7 @@ note: git commands are strictly prohibited in this environment.</div>
                   if (treeEl) {
                     treeEl.innerHTML = renderActionTree(recordedToolCalls, 'live', true);
                   }
-                  messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                  followLatest();
                 } else if (data.type === 'tool_result') {
                   if (recordedToolCalls.length > 0) {
                     const lastTc = recordedToolCalls[recordedToolCalls.length - 1];
@@ -3013,7 +3133,7 @@ note: git commands are strictly prohibited in this environment.</div>
                   if (treeEl) {
                     treeEl.innerHTML = renderActionTree(recordedToolCalls, 'live', false);
                   }
-                  messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                  followLatest();
                 } else if (data.type === 'content') {
                   const curThinkingContainer = document.getElementById('liveThinkingContainer');
                   if (!thoughtsFinished && streamThoughts) {
@@ -3055,7 +3175,7 @@ note: git commands are strictly prohibited in this environment.</div>
                     curContentElem.innerHTML = renderMarkdownSafely(streamContent);
                     attachCodeBlockButtons(curContentElem);
                   }
-                  messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                  followLatest();
                 } else if (data.type === 'done') {
                   const curUsage = document.getElementById('liveUsage');
                   if (data.model) {
